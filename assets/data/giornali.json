@@ -1,0 +1,52 @@
+{
+  "giornali": [
+    {
+      "id": "giornale-12",
+      "tipo": "campionato",
+      "numero": 12,
+      "giornata": "Dodicesima giornata",
+      "data": "2026-11-30",
+      "titolo": "L'incubo è finito: Cazz che t futt vince!",
+      "sottotitolo": "Lieto fine per Cazz che t futt: batte ACD Allegrettihad 2-1 e conquista la prima gioia del campionato.",
+      "immagine": "assets/img/giornali/giornale-12.jpg"
+    },
+    {
+      "id": "torneo-4",
+      "tipo": "torneo",
+      "giornata": "Quarta giornata",
+      "data": "2026-11-23",
+      "titolo": "Gironi: cade il Manca, Allegrettihad a punteggio pieno",
+      "sottotitolo": "Messi Malen abbatte il Manca, Allegrettihad ribalta il Borgo. Lukania vince il thriller con AL-NASK.",
+      "immagine": "assets/img/giornali/torneo-4.jpg"
+    },
+    {
+      "id": "giornale-11",
+      "tipo": "campionato",
+      "numero": 11,
+      "giornata": "Undicesima giornata",
+      "data": "2026-11-23",
+      "titolo": "Il campionato si riapre",
+      "sottotitolo": "Cade il Manca, Messi Malen a -2. Malen ne fa quattro e Lukania, Allegrettihad e Borgo si stringono a quota 17.",
+      "immagine": "assets/img/giornali/giornale-11.jpg"
+    },
+    {
+      "id": "torneo-3",
+      "tipo": "torneo",
+      "giornata": "Terza giornata",
+      "data": "",
+      "titolo": "FC Manca e Allegretihad dominano, pari spettacolo tra Lukania e Borgo",
+      "sottotitolo": "",
+      "immagine": "assets/img/giornali/torneo-3.jpg"
+    },
+    {
+      "id": "giornale-10",
+      "tipo": "campionato",
+      "numero": 10,
+      "giornata": "Decima giornata",
+      "data": "2026-11-08",
+      "titolo": "AL-NASK domina! Lukania BS e Bulfaro Spa, blitz esterni!",
+      "sottotitolo": "Vincono in trasferta Lukania BS e Bulfaro Spa, AL-NASK supera con autorità ACD Allegrettihad. Pari spettacolo nel big match tra FC Manca e Messi Malen FC.",
+      "immagine": "assets/img/giornali/giornale-10.jpg"
+    }
+  ]
+}
