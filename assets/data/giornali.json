@@ -1,5 +1,15 @@
 {
   "giornali": [
+        {
+      "id": "giornale-13",
+      "tipo": "campionato",
+      "numero": 13,
+      "giornata": "Tredicesima giornata",
+      "data": "2026-12-07",
+      "titolo": "Il ritorno di Mussolini, Lukania BS sorride",
+      "sottotitolo": "Mussolini torna al gol dopo cinque giornate e trascina Lukania BS. ACD Allegrettihad la spunta all'ultimo con Pellegrino M.",
+      "immagine": "assets/img/giornali/giornale-13.jpg"
+    },
     {
       "id": "giornale-12",
       "tipo": "campionato",
