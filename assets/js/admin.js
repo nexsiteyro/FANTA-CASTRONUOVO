@@ -492,6 +492,46 @@
     $("g-published").checked = !!g.published;
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
+  function fileToJpegBase64(file) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        URL.revokeObjectURL(url);
+        var maxW = 1600;
+        var scale = Math.min(1, maxW / img.naturalWidth);
+        var canvas = document.createElement("canvas");
+        canvas.width = Math.round(img.naturalWidth * scale);
+        canvas.height = Math.round(img.naturalHeight * scale);
+        canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", 0.88).split(",")[1]);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error("Immagine non leggibile.")); };
+      img.src = url;
+    });
+  }
+  // Copertina su GitHub (giornale-ultima.jpg + copia archivio) tramite Edge
+  // Function: la chiave GitHub resta lato server. Se GitHub non risponde,
+  // ripiega sullo Storage Supabase senza perdere il salvataggio.
+  function uploadCover(file, id, tipo, numero) {
+    if (!numero) return uploadImage(file, id).then(function (u) { return { immagine: u, cover_home: u, via: "supabase" }; });
+    return fileToJpegBase64(file).then(function (b64) {
+      return fetch(SUPABASE_URL + "/functions/v1/github-cover", {
+        method: "POST",
+        headers: { apikey: SUPABASE_KEY, Authorization: "Bearer " + token, "Content-Type": "application/json" },
+        body: JSON.stringify({ tipo: tipo, numero: numero, contentType: "image/jpeg", imageBase64: b64 })
+      });
+    }).then(function (r) {
+      return r.json().then(function (d) {
+        if (!r.ok || !d.ok) throw new Error(d.error || ("GitHub HTTP " + r.status));
+        return { immagine: d.immagine, cover_home: d.cover_home, via: "github" };
+      });
+    }).catch(function (err) {
+      return uploadImage(file, id).then(function (u) {
+        return { immagine: u, cover_home: u, via: "supabase", githubError: err.message };
+      });
+    });
+  }
   function uploadImage(file, id) {
     var ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
     var path = "giornali/" + id + "-" + Date.now() + "." + ext;
@@ -520,7 +560,9 @@
     var numero = parseInt($("g-numero").value, 10) || null;
     var id = $("g-id").value || ((tipo === "torneo" ? "torneo-" : "giornale-") + (numero || slug($("g-giornata").value)));
     var file = $("g-file").files[0];
-    var imagePromise = file ? uploadImage(file, id) : Promise.resolve($("g-immagine").value.trim());
+    var coverInfo = null;
+    var imagePromise = file ? uploadCover(file, id, tipo, numero).then(function (c) { coverInfo = c; return c.immagine; })
+      : Promise.resolve($("g-immagine").value.trim());
     imagePromise.then(function (img) {
       var row = {
         id: id, tipo: tipo, numero: numero,
@@ -529,7 +571,7 @@
         lead: $("g-lead").value.trim(),
         intro_html: paragraphsToHtml($("g-intro").value),
         immagine: img,
-        cover_home: (function () { var ex = state.giornali.filter(function (g) { return g.id === id; })[0]; return ex && ex.cover_home && img === ex.immagine ? ex.cover_home : img; })(),
+        cover_home: coverInfo ? coverInfo.cover_home : (function () { var ex = state.giornali.filter(function (g) { return g.id === id; })[0]; return ex && ex.cover_home && img === ex.immagine ? ex.cover_home : img; })(),
         home_title: $("g-home-title").value.trim(),
         results: parseResults($("g-results").value),
         reports: parseReports($("g-reports").value),
@@ -543,9 +585,13 @@
       return saveRow("site_giornali", row).then(function () { return row; });
     }).then(function (row) {
       var done = function () {
-        msg("g-msg", "Edizione salvata" + (row.published ? " e pubblicata: home, archivio e aggiornamenti sono aggiornati." : " come bozza."), true);
+        msg("g-msg", "Edizione salvata" + (row.published ? " e pubblicata: home, archivio e aggiornamenti sono aggiornati." : " come bozza.") +
+          (coverInfo && coverInfo.via === "github" ? " Copertina caricata su GitHub (giornale-ultima.jpg aggiornata)." :
+           coverInfo && coverInfo.githubError ? " Attenzione: copertina salvata su Supabase perché GitHub non ha risposto (" + coverInfo.githubError + "). Controlla la chiave GitHub." : ""), true);
         logActivity(adminName, editing ? "Giornale modificato" : row.published ? "Giornale pubblicato" : "Bozza giornale salvata",
-          "Giornale", row.titolo + " · " + row.giornata + (row.published ? "" : " (bozza)"));
+          "Giornale", row.titolo + " · " + row.giornata + (row.published ? "" : " (bozza)") +
+          (coverInfo && coverInfo.via === "github" ? " · copertina su GitHub" :
+           coverInfo && coverInfo.githubError ? " · copertina su Supabase (GitHub non raggiungibile)" : ""));
         loadAll();
       };
       if (row.published && $("g-add-update").checked) {
