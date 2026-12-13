@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Pannello di amministrazione del sito ufficiale della Lega Fanta Castronuovo.">
+<meta name="theme-color" content="#04193a">
+<title>ADMIN | Fanta Castronuovo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="assets/css/style.css">
+<link rel="stylesheet" href="assets/css/admin.css">
+<link rel="icon" type="image/png" href="assets/img/logo.png">
+</head>
+<body>
+<a class="skip-link" href="#contenuto">Vai al contenuto</a>
+
+<div class="notice">
+  <div class="container">
+    <p><strong>Avviso della Federazione.</strong> <span data-deadline-text>Quota di iscrizione di € 25,00: scadenza prorogata al 31 dicembre 2026.</span> <a href="comunicati.html#comunicato-4">Leggi il comunicato</a></p>
+    <span class="notice-count" data-deadline-count>Scadenza 31 dicembre 2026</span>
+  </div>
+</div>
+
+<header class="site-header">
+  <div class="container header-content">
+    <a href="index.html" class="brand">
+      <img src="assets/img/logo.png" alt="Logo Fanta Castronuovo">
+      <div><strong>Fanta Castronuovo</strong><span>Stagione 2026/2027</span></div>
+    </a>
+    <button class="menu-toggle" aria-label="Apri il menu" aria-expanded="false"><span></span><span></span><span></span></button>
+    <nav class="main-nav" aria-label="Navigazione principale">
+      <a href="index.html">Home</a>
+      <a href="albo-oro.html">Albo d'oro</a>
+      <a href="index.html#ultimo-giornale">Il Giornale</a>
+      <a href="index.html#torneo-dei-rioni">Torneo dei Rioni</a>
+      <a href="archivio.html">Archivio</a>
+      <a href="asta-riparazione.html">Asta di riparazione</a>
+      <a href="comunicati.html">Comunicati</a>
+      <a href="regolamento.html">Regolamento</a>
+      <a href="admin.html" class="active">ADMIN</a>
+    </nav>
+  </div>
+</header>
+
+
+<main id="contenuto">
+<section class="page-hero">
+  <div class="container">
+    <div class="breadcrumb"><a href="index.html">Home</a><span>/</span><span>ADMIN</span></div>
+    <h1>Pannello ADMIN</h1>
+    <p>Gestione del sito ufficiale: giornale, comunicati, archivio, albo d'oro, regolamento e aggiornamenti.</p>
+  </div>
+  <div class="tricolore"></div>
+</section>
+<section class="section">
+  <div class="container admin-wrap">
+
+    <div class="admin-card admin-login" id="admin-login">
+      <h2>Accesso amministrazione</h2>
+      <p class="admin-sub">Inserisci le credenziali ADMIN della Lega.</p>
+      <form id="login-form">
+        <div class="admin-field"><label for="login-user">Username</label>
+          <input id="login-user" autocomplete="username" required placeholder="ADMIN"></div>
+        <div class="admin-field"><label for="login-pass">Password</label>
+          <input id="login-pass" type="password" autocomplete="current-password" required></div>
+        <div class="admin-actions"><button class="btn btn-primary" type="submit">Entra nel pannello</button></div>
+        <div class="admin-msg" id="login-msg"></div>
+      </form>
+    </div>
+
+    <div id="admin-panel" hidden>
+      <div class="admin-topbar">
+        <div><strong id="admin-who">ADMIN</strong><div class="admin-help">Le modifiche pubblicate sono subito visibili sul sito.</div></div>
+        <button class="btn-small" id="logout-btn" type="button">Esci</button>
+      </div>
+      <div class="admin-tabs" role="tablist">
+        <button type="button" data-tab="giornale" class="active">Giornale</button>
+        <button type="button" data-tab="comunicati">Comunicati</button>
+        <button type="button" data-tab="archivio">Archivio</button>
+        <button type="button" data-tab="sezioni">Albo e Regolamento</button>
+        <button type="button" data-tab="aggiornamenti">Aggiornamenti home</button>
+      </div>
+
+      <!-- GIORNALE -->
+      <div class="admin-section active" id="tab-giornale">
+        <div class="admin-card">
+          <h2 id="g-form-title">Nuova edizione del giornale</h2>
+          <p class="admin-sub">Pubblicando, si aggiornano automaticamente home, archivio e ultimi aggiornamenti. La classifica si calcola dai risultati.</p>
+          <form id="giornale-form">
+            <input type="hidden" id="g-id">
+            <div class="admin-grid3">
+              <div class="admin-field"><label>Tipo</label>
+                <select id="g-tipo"><option value="campionato">Campionato</option><option value="torneo">Torneo dei Rioni</option></select></div>
+              <div class="admin-field"><label>Numero edizione</label><input id="g-numero" type="number" min="1"></div>
+              <div class="admin-field"><label>Data</label><input id="g-data" type="date" required></div>
+            </div>
+            <div class="admin-grid">
+              <div class="admin-field"><label>Giornata</label><input id="g-giornata" placeholder="Es. Quattordicesima giornata" required></div>
+              <div class="admin-field"><label>Titolo in home (facoltativo)</label><input id="g-home-title" placeholder="Se vuoto usa il titolo"></div>
+            </div>
+            <div class="admin-field"><label>Titolo</label><input id="g-titolo" required></div>
+            <div class="admin-field"><label>Sottotitolo</label><input id="g-sottotitolo"></div>
+            <div class="admin-field"><label>Testo introduttivo (lead)</label><textarea id="g-lead"></textarea></div>
+            <div class="admin-grid">
+              <div class="admin-field"><label>Copertina: carica immagine</label><input id="g-file" type="file" accept="image/*">
+                <div class="admin-help">Viene caricata nello spazio immagini della Lega.</div></div>
+              <div class="admin-field"><label>oppure URL immagine</label><input id="g-immagine" placeholder="assets/img/giornali/giornale-14.jpg"></div>
+            </div>
+            <div class="admin-field"><label>Risultati</label>
+              <textarea id="g-results" class="tall" placeholder="Una partita per riga: Squadra casa 2-1 Squadra ospite&#10;Per i gironi, prima riga: Gruppo A"></textarea>
+              <div class="admin-help">Formato: <strong>Casa 2-1 Ospite</strong>. Per il Torneo scrivi prima <strong>Gruppo A</strong> / <strong>Gruppo B</strong> su una riga a parte.</div></div>
+            <div class="admin-field"><label>Classifica</label>
+              <textarea id="g-standings" class="tall" placeholder="Titolo classifica | Squadra | Punti | Nota"></textarea>
+              <div class="admin-help">Premi «Calcola classifica dai risultati»: somma 3/1/0 alla classifica dell'edizione precedente. Puoi correggere i punti a mano prima di pubblicare.</div></div>
+            <div class="admin-actions" style="margin:0 0 14px">
+              <button class="btn-small" type="button" id="g-calc">Calcola classifica dai risultati</button>
+            </div>
+            <div class="admin-field"><label>Report delle partite</label>
+              <textarea id="g-reports" class="tall" placeholder="Titolo report&#10;Testo del report (**grassetto** ammesso)&#10;---&#10;Titolo secondo report&#10;Testo..."></textarea>
+              <div class="admin-help">Separa i report con una riga <strong>---</strong>. Prima riga di ogni blocco: titolo.</div></div>
+            <div class="admin-grid">
+              <div class="admin-field"><label>Titolo del punto finale</label><input id="g-verdict-title" placeholder="Es. Il punto sulla quattordicesima giornata"></div>
+              <div class="admin-field"><label>Paragrafo extra dopo i risultati (facoltativo)</label><input id="g-intro" placeholder="Testo breve"></div>
+            </div>
+            <div class="admin-field"><label>Punto finale</label><textarea id="g-verdict" class="tall"></textarea>
+              <div class="admin-help">Paragrafi separati da una riga vuota.</div></div>
+            <div class="admin-actions">
+              <label class="admin-check"><input type="checkbox" id="g-published" checked> Pubblica subito</label>
+              <label class="admin-check"><input type="checkbox" id="g-add-update" checked> Aggiungi notizia agli ultimi aggiornamenti</label>
+            </div>
+            <div class="admin-actions">
+              <button class="btn btn-primary" type="submit">Salva edizione</button>
+              <button class="btn-small" type="button" id="g-reset">Nuova edizione</button>
+            </div>
+            <div class="admin-msg" id="g-msg"></div>
+          </form>
+        </div>
+      </div>
+
+      <!-- COMUNICATI -->
+      <div class="admin-section" id="tab-comunicati">
+        <div class="admin-card">
+          <h2 id="c-form-title">Nuovo comunicato</h2>
+          <p class="admin-sub">La tabella riepilogativa (brief) viene generata automaticamente dalle tre voci.</p>
+          <form id="comunicato-form">
+            <input type="hidden" id="c-id">
+            <div class="admin-grid3">
+              <div class="admin-field"><label>Data</label><input id="c-data" type="date" required></div>
+              <div class="admin-field"><label>Etichetta</label><input id="c-label" placeholder="Es. REGOLAMENTAZIONE MERCATO"></div>
+              <div class="admin-field"><label>Titolo breve per l'indice</label><input id="c-indice"></div>
+            </div>
+            <div class="admin-field"><label>Titolo</label><input id="c-titolo" required></div>
+            <div class="admin-grid3">
+              <div class="admin-field"><label>Tabella: voce 1</label><input id="c-b1l" placeholder="Etichetta"><input id="c-b1v" placeholder="Valore" style="margin-top:8px"></div>
+              <div class="admin-field"><label>Tabella: voce 2</label><input id="c-b2l" placeholder="Etichetta"><input id="c-b2v" placeholder="Valore" style="margin-top:8px"></div>
+              <div class="admin-field"><label>Tabella: voce 3</label><input id="c-b3l" placeholder="Etichetta"><input id="c-b3v" placeholder="Valore" style="margin-top:8px"></div>
+            </div>
+            <div class="admin-field"><label>Testo del comunicato</label>
+              <textarea id="c-body" class="tall"></textarea>
+              <div class="admin-help">Paragrafi separati da una riga vuota. <strong>**grassetto**</strong> ammesso. Una riga tutta in maiuscolo diventa un titolo di paragrafo.</div></div>
+            <div class="admin-actions">
+              <label class="admin-check"><input type="checkbox" id="c-published" checked> Pubblica subito</label>
+              <label class="admin-check"><input type="checkbox" id="c-add-update" checked> Aggiungi notizia agli ultimi aggiornamenti</label>
+            </div>
+            <div class="admin-actions">
+              <button class="btn btn-primary" type="submit">Salva comunicato</button>
+              <button class="btn-small" type="button" id="c-reset">Nuovo comunicato</button>
+            </div>
+            <div class="admin-msg" id="c-msg"></div>
+          </form>
+          <h3 style="margin-top:28px">Comunicati esistenti</h3>
+          <div class="admin-list" id="comunicati-list"></div>
+        </div>
+      </div>
+
+      <!-- ARCHIVIO -->
+      <div class="admin-section" id="tab-archivio">
+        <div class="admin-card">
+          <h2>Archivio giornali</h2>
+          <p class="admin-sub">Modifica o elimina le edizioni. Per crearne una nuova usa la scheda Giornale.</p>
+          <div class="admin-list" id="giornali-list"></div>
+          <div class="admin-msg" id="a-msg"></div>
+        </div>
+      </div>
+
+      <!-- SEZIONI -->
+      <div class="admin-section" id="tab-sezioni">
+        <div class="admin-card">
+          <h2>Albo d'oro e Regolamento</h2>
+          <p class="admin-sub">Contenuto HTML della pagina: modifica con cautela, mantenendo le classi esistenti. Anteprima sotto l'editor.</p>
+          <div class="admin-field"><label>Sezione</label>
+            <select id="s-key"><option value="albo">Albo d'oro</option><option value="regolamento">Regolamento</option></select></div>
+          <div class="admin-field"><label>Contenuto</label><textarea id="s-html" class="tall" style="min-height:340px"></textarea></div>
+          <div class="admin-actions">
+            <button class="btn btn-primary" type="button" id="s-save">Salva sezione</button>
+            <button class="btn-small" type="button" id="s-preview-btn">Aggiorna anteprima</button>
+          </div>
+          <div class="admin-msg" id="s-msg"></div>
+          <div class="admin-preview" id="s-preview"></div>
+        </div>
+      </div>
+
+      <!-- AGGIORNAMENTI -->
+      <div class="admin-section" id="tab-aggiornamenti">
+        <div class="admin-card">
+          <h2>Ultimi aggiornamenti (home)</h2>
+          <p class="admin-sub">Le notizie restano visibili in home per 7 giorni dalla data indicata.</p>
+          <form id="update-form">
+            <input type="hidden" id="u-id">
+            <div class="admin-grid3">
+              <div class="admin-field"><label>Data</label><input id="u-data" type="date" required></div>
+              <div class="admin-field"><label>Categoria</label>
+                <select id="u-tag"><option>Comunicato</option><option>Il Giornale</option><option>Torneo dei Rioni</option><option>Novità</option></select></div>
+              <div class="admin-field"><label>Collegamento</label><input id="u-href" placeholder="comunicati.html#comunicato-8" required></div>
+            </div>
+            <div class="admin-field"><label>Titolo notizia</label><input id="u-titolo" required></div>
+            <div class="admin-actions">
+              <button class="btn btn-primary" type="submit">Salva notizia</button>
+              <button class="btn-small" type="button" id="u-reset">Nuova notizia</button>
+            </div>
+            <div class="admin-msg" id="u-msg"></div>
+          </form>
+          <div class="admin-list" id="updates-list"></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="site-footer">
+  <div class="tricolore"></div>
+  <div class="container footer-grid">
+    <div class="footer-brand">
+      <img src="assets/img/logo.png" alt="Fanta Castronuovo">
+      <div><strong>Fanta Castronuovo</strong><p>Una passione. Una lega. Una sola gloria.</p></div>
+    </div>
+    <div>
+      <h4>La Federazione</h4>
+      <ul>
+        <li>Gabriele Arbia<span>Presidente</span></li>
+        <li>Alessandro Bulfaro<span>Vicepresidente</span></li>
+        <li>Stefano Allegretti<span>Tecnico Admin</span></li>
+      </ul>
+    </div>
+    <div>
+      <h4>Il sito</h4>
+      <ul>
+        <li><a href="index.html">Home</a></li>
+        <li><a href="albo-oro.html">Albo d'oro</a></li>
+        <li><a href="asta-riparazione.html">Asta di riparazione</a></li>
+        <li><a href="comunicati.html">Comunicati</a></li>
+        <li><a href="regolamento.html">Regolamento</a></li>
+        <li><a href="admin.html">ADMIN</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="container footer-bottom">© <span data-year>2026</span> Fanta Castronuovo. Tutti i diritti riservati.</div>
+</footer>
+<script src="assets/js/script.js"></script>
+<script src="assets/js/admin.js"></script>
+</body>
+</html>
