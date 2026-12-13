@@ -43,6 +43,7 @@ create table if not exists public.site_giornali (
   data date,
   titolo text not null,
   sottotitolo text not null default '',
+  autore text,
   lead text not null default '',
   intro_html text not null default '',
   immagine text not null default '',
@@ -58,6 +59,9 @@ create table if not exists public.site_giornali (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+-- Autore dell'edizione (firma sul sito, obbligatorio alla pubblicazione dal pannello)
+alter table public.site_giornali add column if not exists autore text;
 
 create table if not exists public.site_updates (
   id text primary key,

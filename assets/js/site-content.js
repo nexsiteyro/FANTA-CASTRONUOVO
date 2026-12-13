@@ -96,6 +96,7 @@
     var img = g.cover_home || g.immagine;
     var html = '<div class="edition-meta"><span class="tag tag-news">' + tag + "</span><span>" + esc(meta) + "</span></div>";
     html += "<h3>" + esc(g.home_title || g.titolo) + "</h3>";
+    if (g.autore) html += '<p class="edition-author" style="margin:4px 0 10px;font-size:.92em;opacity:.78">✍️ di <strong>' + esc(g.autore) + "</strong></p>";
     if (g.sottotitolo) html += '<p class="edition-sub">' + esc(g.sottotitolo) + "</p>";
     if (g.lead) html += '<p class="edition-lead">' + esc(g.lead) + "</p>";
     html += resultsHtml(g.results);
@@ -186,6 +187,7 @@
       (g.tipo === "campionato" ? "N. " + esc(g.numero) : "Torneo dei Rioni") + "</span>" +
       '<span class="arc-date">' + esc([g.giornata, fmtData(g.data)].filter(Boolean).join(" · ")) + "</span>" +
       "<h3>" + esc(g.titolo) + "</h3>" +
+      (g.autore ? '<p class="arc-author" style="margin:2px 0 8px;font-size:.92em;opacity:.78">✍️ di <strong>' + esc(g.autore) + "</strong></p>" : "") +
       (g.sottotitolo ? "<p>" + esc(g.sottotitolo) + "</p>" : "") + "</div></article>";
   }
   function initArchive(items) {

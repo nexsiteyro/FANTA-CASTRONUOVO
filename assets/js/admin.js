@@ -465,6 +465,7 @@
     $("g-form-title").textContent = "Nuova edizione del giornale";
     $("g-published").checked = true;
     $("g-add-update").checked = true;
+    $("g-autore").value = localStorage.getItem("fc-giornale-autore") || "";
     suggestNumero();
   }
   $("g-reset").addEventListener("click", resetGiornale);
@@ -481,6 +482,7 @@
     $("g-home-title").value = g.home_title || "";
     $("g-titolo").value = g.titolo || "";
     $("g-sottotitolo").value = g.sottotitolo || "";
+    $("g-autore").value = g.autore || localStorage.getItem("fc-giornale-autore") || "";
     $("g-lead").value = g.lead || "";
     $("g-immagine").value = g.immagine || "";
     $("g-results").value = resultsToText(g.results);
@@ -548,6 +550,12 @@
   $("giornale-form").addEventListener("submit", function (e) {
     e.preventDefault();
     var editing = !!$("g-id").value, published = $("g-published").checked;
+    if (published && !$("g-autore").value.trim()) {
+      msg("g-msg", "Manca l'autore del giornale: scrivi chi ha scritto questa edizione prima di pubblicarla.", false);
+      $("g-autore").scrollIntoView({ behavior: "smooth", block: "center" });
+      $("g-autore").focus();
+      return;
+    }
     askIdentity(editing ? "Chi sta modificando?" : published ? "Chi sta pubblicando?" : "Chi sta salvando?",
       (editing ? "Stai per salvare le modifiche al giornale \u00ab" : published ? "Stai per pubblicare il giornale \u00ab" : "Stai per salvare come bozza il giornale \u00ab") +
         $("g-titolo").value.trim() + "\u00bb (" + $("g-giornata").value.trim() + ").",
@@ -568,6 +576,7 @@
         id: id, tipo: tipo, numero: numero,
         giornata: $("g-giornata").value.trim(), data: $("g-data").value || null,
         titolo: $("g-titolo").value.trim(), sottotitolo: $("g-sottotitolo").value.trim(),
+        autore: $("g-autore").value.trim() || null,
         lead: $("g-lead").value.trim(),
         intro_html: paragraphsToHtml($("g-intro").value),
         immagine: img,
@@ -582,6 +591,7 @@
         sort: $("g-id").value ? (state.giornali.filter(function (g) { return g.id === id; })[0] || {}).sort || 0 : Math.min.apply(null, [0].concat(state.giornali.map(function (g) { return g.sort || 0; }))) - 1,
         updated_at: new Date().toISOString()
       };
+      if (row.autore) localStorage.setItem("fc-giornale-autore", row.autore);
       return saveRow("site_giornali", row).then(function () { return row; });
     }).then(function (row) {
       var done = function () {
@@ -589,7 +599,7 @@
           (coverInfo && coverInfo.via === "github" ? " Copertina caricata su GitHub (giornale-ultima.jpg aggiornata)." :
            coverInfo && coverInfo.githubError ? " Attenzione: copertina salvata su Supabase perché GitHub non ha risposto (" + coverInfo.githubError + "). Controlla la chiave GitHub." : ""), true);
         logActivity(adminName, editing ? "Giornale modificato" : row.published ? "Giornale pubblicato" : "Bozza giornale salvata",
-          "Giornale", row.titolo + " · " + row.giornata + (row.published ? "" : " (bozza)") +
+          "Giornale", row.titolo + " · " + row.giornata + (row.autore ? " · autore: " + row.autore : "") + (row.published ? "" : " (bozza)") +
           (coverInfo && coverInfo.via === "github" ? " · copertina su GitHub" :
            coverInfo && coverInfo.githubError ? " · copertina su Supabase (GitHub non raggiungibile)" : ""));
         loadAll();
@@ -903,6 +913,7 @@
     $("sg-data").value = today();
     $("sg-giornata").value = ordinal(+$("sg-numero").value);
     $("sg-titolo").value = ""; $("sg-sottotitolo").value = "";
+    $("sg-autore").value = localStorage.getItem("fc-giornale-autore") || "";
     $("sg-lead").value = ""; $("sg-reports").value = ""; $("sg-verdict").value = "";
     $("sg-file").value = ""; $("sg-cover-preview").hidden = true;
     $("sg-cover-text").textContent = "📷 Tocca qui per caricare la copertina";
@@ -1008,6 +1019,7 @@
     $("g-titolo").value = $("sg-titolo").value;
     $("g-home-title").value = $("sg-titolo").value.toUpperCase();
     $("g-sottotitolo").value = $("sg-sottotitolo").value;
+    $("g-autore").value = $("sg-autore").value;
     $("g-lead").value = $("sg-lead").value;
     var results = simpleResults();
     $("g-results").value = resultsToText(results);
@@ -1024,6 +1036,12 @@
   }
   function submitSimpleGiornale(publish) {
     if (!$("sg-titolo").value.trim()) { msg("sg-msg", "Manca il titolo: torna al passo 1.", false); goWizard(1); return; }
+    if (publish && !$("sg-autore").value.trim()) {
+      msg("sg-msg", "Manca l'autore del giornale: scrivi chi ha scritto questa edizione, poi premi di nuovo Pubblica.", false);
+      $("sg-autore").scrollIntoView({ behavior: "smooth", block: "center" });
+      $("sg-autore").focus();
+      return;
+    }
     var editing = !!sgEditingId;
     askIdentity(editing ? "Chi sta modificando?" : publish ? "Chi sta pubblicando?" : "Chi sta salvando?",
       (editing ? "Stai per salvare le modifiche al giornale \u00ab" : publish ? "Stai per pubblicare il giornale \u00ab" : "Stai per salvare come bozza il giornale \u00ab") +
@@ -1065,6 +1083,7 @@
     $("sg-giornata").value = g.giornata || "";
     $("sg-titolo").value = g.titolo || "";
     $("sg-sottotitolo").value = g.sottotitolo || "";
+    $("sg-autore").value = g.autore || localStorage.getItem("fc-giornale-autore") || "";
     $("sg-lead").value = g.lead || "";
     $("sg-reports").value = reportsToText(g.reports);
     $("sg-verdict").value = htmlToParagraphs(g.verdict_html);

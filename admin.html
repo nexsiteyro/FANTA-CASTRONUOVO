@@ -151,6 +151,7 @@
             <div class="wizard-step" data-wiz-step="3">
               <button type="button" class="btn btn-primary btn-big btn-block" id="sg-generate">✍️ Genera il testo dai risultati</button>
               <p class="admin-help">Crea introduzione, racconti delle partite e punto finale. Puoi modificarli come vuoi, oppure lasciarli così.</p>
+              <div class="admin-field"><label>✍️ Autore del giornale</label><input id="sg-autore" placeholder="Nome di chi ha scritto questa edizione" autocomplete="name"><div class="admin-help"><strong>Obbligatorio per pubblicare:</strong> comparirà sul sito come firma dell'edizione. Per la bozza puoi lasciarlo vuoto.</div></div>
               <div class="admin-field"><label>Introduzione</label><textarea id="sg-lead" placeholder="Il riassunto della giornata"></textarea></div>
               <div class="admin-field"><label>Racconti delle partite</label><textarea id="sg-reports" class="tall" placeholder="Un racconto per partita"></textarea></div>
               <div class="admin-field"><label>Punto finale</label><textarea id="sg-verdict" placeholder="L'analisi della giornata"></textarea></div>
@@ -288,6 +289,7 @@
             </div>
             <div class="admin-field"><label>Titolo</label><input id="g-titolo" required></div>
             <div class="admin-field"><label>Sottotitolo</label><input id="g-sottotitolo"></div>
+            <div class="admin-field"><label>✍️ Autore del giornale</label><input id="g-autore" placeholder="Nome di chi ha scritto questa edizione" autocomplete="name"><div class="admin-help">Obbligatorio se «Pubblica subito» è attivo; facoltativo per la bozza. Comparirà sul sito come firma dell'edizione.</div></div>
             <div class="admin-field"><label>Testo introduttivo (lead)</label><textarea id="g-lead"></textarea></div>
             <div class="admin-grid">
               <div class="admin-field"><label>Copertina: carica immagine</label><input id="g-file" type="file" accept="image/*">
