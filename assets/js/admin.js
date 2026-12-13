@@ -779,11 +779,11 @@
     var comp = sgTipo === "torneo" ? "Torneo dei Rioni" : "Fanta Castronuovo";
     $("sg-lead").value = "La " + giornata.toLowerCase() + " del " + comp + " regala " + goals +
       " gol in " + results.length + " partite" + (draws ? ", con " + draws + (draws === 1 ? " pareggio" : " pareggi") : " e nessuna divisione della posta") +
-      ". " + wins.map(function (r) {
+      (wins.length ? ". " + wins.map(function (r) {
         var w = r.home_goals > r.away_goals ? r.home : r.away;
         var l = r.home_goals > r.away_goals ? r.away : r.home;
         return w + " supera " + l + " " + Math.max(r.home_goals, r.away_goals) + "-" + Math.min(r.home_goals, r.away_goals);
-      }).join(", ") + "." +
+      }).join(", ") + "." : ".") +
       (leader ? " In classifica comanda " + leader.team + " a quota " + leader.points + " punti." : "");
     $("sg-reports").value = results.map(function (r) {
       var title, body;
@@ -855,7 +855,7 @@
         if (/non riuscito/i.test(t)) msg("sg-msg", t, false);
         else {
           setMsgHtml("sg-msg", successHtml(publish ? "Giornale pubblicato!" : "Bozza salvata!", publish ? "index.html#ultimo-giornale" : ""), true);
-          sgEditingId = "";
+          sgEditingId = ""; resetGiornale();
         }
       } else if (tries > 60) { clearInterval(timer); msg("sg-msg", "Controlla nell'archivio se l'edizione è stata salvata.", false); }
     }, 500);
