@@ -90,6 +90,15 @@
             <button type="button" class="simple-big-btn" data-simple-go="notizie"><span class="simple-emoji">🗞️</span><strong>Notizie in home</strong><small>Avvisi degli ultimi 7 giorni</small></button>
           </div>
           <button type="button" class="simple-archive-link" data-simple-go="archivio">🗄️ Archivio giornali: modifica o elimina un'edizione</button>
+          <button type="button" class="simple-archive-link" data-simple-go="registro">📋 Registro attività: chi ha pubblicato o modificato cosa</button>
+        </div>
+
+        <!-- REGISTRO ATTIVITÀ -->
+        <div class="simple-screen" id="simple-registro">
+          <button type="button" class="simple-back" data-simple-go="home">← Torna indietro</button>
+          <h2 class="simple-title">📋 Registro attività</h2>
+          <p class="simple-sub">Solo pubblicazioni, modifiche ed eliminazioni: chi le ha fatte e quando. Gli accessi al pannello non vengono registrati.</p>
+          <div class="admin-list" id="simple-activity-list"><p>Caricamento…</p></div>
         </div>
 
         <!-- GIORNALE GUIDATO -->
@@ -257,6 +266,7 @@
         <button type="button" data-tab="archivio">Archivio</button>
         <button type="button" data-tab="sezioni">Albo e Regolamento</button>
         <button type="button" data-tab="aggiornamenti">Aggiornamenti home</button>
+        <button type="button" data-tab="registro">📋 Registro attività</button>
       </div>
 
       <!-- GIORNALE -->
@@ -401,12 +411,40 @@
           <div class="admin-list" id="updates-list"></div>
         </div>
       </div>
+
+      <!-- REGISTRO ATTIVITÀ -->
+      <div class="admin-section" id="tab-registro">
+        <div class="admin-card">
+          <h2>📋 Registro attività</h2>
+          <p class="admin-sub">Solo pubblicazioni, modifiche ed eliminazioni, con il nome dichiarato da chi le ha fatte. Gli accessi al pannello non vengono registrati.</p>
+          <div class="admin-actions" style="margin:0 0 14px">
+            <button class="btn-small" type="button" id="activity-refresh">Aggiorna elenco</button>
+          </div>
+          <div class="admin-list" id="activity-list"><p>Caricamento…</p></div>
+        </div>
+      </div>
       </div><!-- /advanced-wrap -->
 
     </div>
   </div>
 </section>
 </main>
+
+<!-- FINESTRA IDENTITÀ: compare solo al momento di pubblicare/modificare/eliminare -->
+<div class="identity-overlay" id="identity-overlay" hidden>
+  <div class="identity-box" role="dialog" aria-modal="true" aria-labelledby="identity-title">
+    <h2 id="identity-title">Chi sta pubblicando?</h2>
+    <p class="identity-detail" id="identity-detail"></p>
+    <div class="admin-field"><label for="identity-name">Il tuo nome</label>
+      <input id="identity-name" placeholder="Es. Stefano" autocomplete="name"></div>
+    <p class="admin-help">Oppure tocca la tua squadra:</p>
+    <div class="identity-teams" id="identity-teams"></div>
+    <div class="admin-msg" id="identity-msg"></div>
+    <button type="button" class="btn btn-primary btn-huge btn-block" id="identity-confirm">Conferma e pubblica</button>
+    <button type="button" class="btn-small btn-big btn-block" id="identity-cancel" style="margin-top:10px">Annulla</button>
+    <p class="admin-help" style="margin-top:12px">Il nome viene scritto nel registro attività, così si sa chi ha fatto cosa.</p>
+  </div>
+</div>
 
 <footer class="site-footer">
   <div class="tricolore"></div>

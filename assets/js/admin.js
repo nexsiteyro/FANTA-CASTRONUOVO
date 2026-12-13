@@ -69,6 +69,87 @@
   function deleteRow(table, id) {
     return api("/rest/v1/" + table + "?id=eq." + encodeURIComponent(id), { method: "DELETE" });
   }
+
+  /* ---------- Identità al momento dell'azione + registro attività ----------
+     Il nome si chiede SOLO quando si pubblica/modifica/elimina, mai all'ingresso.
+     Nel registro finiscono solo le azioni di scrittura riuscite, niente accessi. */
+  var IDENTITY_TEAMS = ["FC Manca", "ACD Allegrettihad", "Bulfaro Spa", "Lukania BS",
+    "Cazz che t futt", "Messi Malen FC", "Borgo Castronuovo", "AL-NASK"];
+  var identityResolve = null;
+  function askIdentity(title, detail, confirmLabel) {
+    return new Promise(function (resolve) {
+      identityResolve = resolve;
+      $("identity-title").textContent = title;
+      $("identity-detail").textContent = detail || "";
+      $("identity-confirm").textContent = confirmLabel || "Conferma";
+      $("identity-msg").className = "admin-msg"; $("identity-msg").textContent = "";
+      var input = $("identity-name");
+      input.value = localStorage.getItem("fc-admin-name") || "";
+      var box = $("identity-teams");
+      if (!box.children.length) {
+        box.innerHTML = IDENTITY_TEAMS.map(function (t) {
+          return '<button type="button" data-identity-team="' + esc(t) + '">' + esc(t) + "</button>";
+        }).join("");
+        box.querySelectorAll("[data-identity-team]").forEach(function (b) {
+          b.addEventListener("click", function () { input.value = b.dataset.identityTeam; input.focus(); });
+        });
+      }
+      $("identity-overlay").hidden = false;
+      setTimeout(function () { input.focus(); input.select(); }, 50);
+    });
+  }
+  function closeIdentity(name) {
+    $("identity-overlay").hidden = true;
+    var r = identityResolve; identityResolve = null;
+    if (r) r(name);
+  }
+  $("identity-confirm").addEventListener("click", function () {
+    var name = $("identity-name").value.trim();
+    if (!name) { msg("identity-msg", "Scrivi il tuo nome (o tocca la tua squadra) per continuare.", false); return; }
+    localStorage.setItem("fc-admin-name", name);
+    closeIdentity(name);
+  });
+  $("identity-cancel").addEventListener("click", function () { closeIdentity(null); });
+  $("identity-overlay").addEventListener("click", function (e) {
+    if (e.target === this) closeIdentity(null);
+  });
+  $("identity-name").addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); $("identity-confirm").click(); }
+    if (e.key === "Escape") closeIdentity(null);
+  });
+  function logActivity(name, action, section, detail) {
+    if (!name) return;
+    api("/rest/v1/site_activity_logs", { method: "POST", body: {
+      admin_name: name, action: action, section: section || "", detail: detail || ""
+    } }).then(function () { loadActivity(); }).catch(function () { /* il registro non blocca mai l'azione */ });
+  }
+  function fmtWhen(iso) {
+    var d = new Date(iso);
+    return d.toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" }) +
+      ", ore " + d.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+  }
+  function renderActivity(rows) {
+    var html = (rows || []).map(function (r) {
+      return '<div class="admin-item activity-item"><div><span class="who">' + esc(r.admin_name) +
+        '</span> <span class="what">— ' + esc(r.action) +
+        (r.detail ? ": <strong>" + esc(r.detail) + "</strong>" : "") +
+        (r.section ? " <small>(" + esc(r.section) + ")</small>" : "") +
+        '</span></div><div class="when">' + esc(fmtWhen(r.created_at)) + "</div></div>";
+    }).join("") || "<p>Nessuna attività registrata per ora. Qui compariranno pubblicazioni, modifiche ed eliminazioni.</p>";
+    if ($("activity-list")) $("activity-list").innerHTML = html;
+    if ($("simple-activity-list")) $("simple-activity-list").innerHTML = html;
+  }
+  function loadActivity() {
+    if (!token) return Promise.resolve();
+    return rest("site_activity_logs", "select=*&order=created_at.desc&limit=100")
+      .then(renderActivity)
+      .catch(function () {
+        var html = "<p>Registro non disponibile in questo momento.</p>";
+        if ($("activity-list")) $("activity-list").innerHTML = html;
+        if ($("simple-activity-list")) $("simple-activity-list").innerHTML = html;
+      });
+  }
+  if ($("activity-refresh")) $("activity-refresh").addEventListener("click", loadActivity);
   function today() { return new Date().toISOString().slice(0, 10); }
   function slug(s) {
     return String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
@@ -155,6 +236,7 @@
       document.querySelectorAll(".admin-section").forEach(function (s) {
         s.classList.toggle("active", s.id === "tab-" + btn.dataset.tab);
       });
+      if (btn.dataset.tab === "registro") loadActivity();
     });
   });
 
@@ -172,6 +254,7 @@
       state.sections = {};
       (r[3] || []).forEach(function (s) { state.sections[s.key] = s; });
       renderLists();
+      loadActivity();
       loadSection();
       suggestNumero();
       if (!sgEditingId && !$("sg-titolo").value) resetSimpleGiornale();
@@ -207,10 +290,15 @@
     });
     document.querySelectorAll("[data-del-g]").forEach(function (b) {
       b.addEventListener("click", function () {
-        if (!confirm("Eliminare questa edizione dall'archivio?")) return;
-        deleteRow("site_giornali", b.dataset.delG).then(loadAll)
-          .then(function () { msg("a-msg", "Edizione eliminata.", true); })
-          .catch(function (e) { msg("a-msg", e.message, false); });
+        var g = state.giornali.filter(function (x) { return x.id === b.dataset.delG; })[0] || {};
+        askIdentity("Chi sta eliminando?", "Stai per eliminare il giornale \u00ab" + (g.titolo || "") + "\u00bb (" + (g.giornata || "") + ").", "Conferma ed elimina")
+          .then(function (name) {
+            if (!name) return;
+            deleteRow("site_giornali", b.dataset.delG).then(loadAll)
+              .then(function () { msg("a-msg", "Edizione eliminata.", true);
+                logActivity(name, "Giornale eliminato", "Archivio", (g.titolo || "") + " · " + (g.giornata || "")); })
+              .catch(function (e) { msg("a-msg", e.message, false); });
+          });
       });
     });
     document.querySelectorAll("[data-edit-c]").forEach(function (b) {
@@ -218,9 +306,14 @@
     });
     document.querySelectorAll("[data-del-c]").forEach(function (b) {
       b.addEventListener("click", function () {
-        if (!confirm("Eliminare questo comunicato?")) return;
-        deleteRow("site_comunicati", b.dataset.delC).then(loadAll)
-          .catch(function (e) { msg("c-msg", e.message, false); });
+        var c = state.comunicati.filter(function (x) { return x.id === b.dataset.delC; })[0] || {};
+        askIdentity("Chi sta eliminando?", "Stai per eliminare il comunicato \u00ab" + (c.titolo || "") + "\u00bb.", "Conferma ed elimina")
+          .then(function (name) {
+            if (!name) return;
+            deleteRow("site_comunicati", b.dataset.delC).then(loadAll)
+              .then(function () { logActivity(name, "Comunicato eliminato", "Comunicati", c.titolo || ""); })
+              .catch(function (e) { msg("c-msg", e.message, false); });
+          });
       });
     });
     document.querySelectorAll("[data-edit-u]").forEach(function (b) {
@@ -228,9 +321,14 @@
     });
     document.querySelectorAll("[data-del-u]").forEach(function (b) {
       b.addEventListener("click", function () {
-        if (!confirm("Eliminare questa notizia?")) return;
-        deleteRow("site_updates", b.dataset.delU).then(loadAll)
-          .catch(function (e) { msg("u-msg", e.message, false); });
+        var u = state.updates.filter(function (x) { return x.id === b.dataset.delU; })[0] || {};
+        askIdentity("Chi sta eliminando?", "Stai per eliminare la notizia \u00ab" + (u.titolo || "") + "\u00bb.", "Conferma ed elimina")
+          .then(function (name) {
+            if (!name) return;
+            deleteRow("site_updates", b.dataset.delU).then(loadAll)
+              .then(function () { logActivity(name, "Notizia eliminata", "Notizie home", u.titolo || ""); })
+              .catch(function (e) { msg("u-msg", e.message, false); });
+          });
       });
     });
   }
@@ -409,6 +507,15 @@
   }
   $("giornale-form").addEventListener("submit", function (e) {
     e.preventDefault();
+    var editing = !!$("g-id").value, published = $("g-published").checked;
+    askIdentity(editing ? "Chi sta modificando?" : published ? "Chi sta pubblicando?" : "Chi sta salvando?",
+      (editing ? "Stai per salvare le modifiche al giornale \u00ab" : published ? "Stai per pubblicare il giornale \u00ab" : "Stai per salvare come bozza il giornale \u00ab") +
+        $("g-titolo").value.trim() + "\u00bb (" + $("g-giornata").value.trim() + ").",
+      editing ? "Conferma e salva" : published ? "Conferma e pubblica" : "Conferma e salva bozza")
+      .then(function (name) { if (name) doSaveGiornale(name); });
+  });
+  function doSaveGiornale(adminName) {
+    var editing = !!$("g-id").value;
     var tipo = $("g-tipo").value;
     var numero = parseInt($("g-numero").value, 10) || null;
     var id = $("g-id").value || ((tipo === "torneo" ? "torneo-" : "giornale-") + (numero || slug($("g-giornata").value)));
@@ -437,6 +544,8 @@
     }).then(function (row) {
       var done = function () {
         msg("g-msg", "Edizione salvata" + (row.published ? " e pubblicata: home, archivio e aggiornamenti sono aggiornati." : " come bozza."), true);
+        logActivity(adminName, editing ? "Giornale modificato" : row.published ? "Giornale pubblicato" : "Bozza giornale salvata",
+          "Giornale", row.titolo + " · " + row.giornata + (row.published ? "" : " (bozza)"));
         loadAll();
       };
       if (row.published && $("g-add-update").checked) {
@@ -447,7 +556,7 @@
         addUpdate(row.data || today(), tag, row.giornata + ": " + row.titolo, href).then(done, done);
       } else done();
     }).catch(function (err) { msg("g-msg", "Salvataggio non riuscito: " + err.message, false); });
-  });
+  }
 
   /* ---------- Comunicati ---------- */
   function resetComunicato() {
@@ -480,6 +589,15 @@
   }
   $("comunicato-form").addEventListener("submit", function (e) {
     e.preventDefault();
+    var editing = !!$("c-id").value, published = $("c-published").checked;
+    askIdentity(editing ? "Chi sta modificando?" : published ? "Chi sta pubblicando?" : "Chi sta salvando?",
+      (editing ? "Stai per salvare le modifiche al comunicato \u00ab" : published ? "Stai per pubblicare il comunicato \u00ab" : "Stai per salvare come bozza il comunicato \u00ab") +
+        $("c-titolo").value.trim() + "\u00bb.",
+      editing ? "Conferma e salva" : published ? "Conferma e pubblica" : "Conferma e salva bozza")
+      .then(function (name) { if (name) doSaveComunicato(name); });
+  });
+  function doSaveComunicato(adminName) {
+    var editing = !!$("c-id").value;
     var existing = state.comunicati.filter(function (c) { return c.id === $("c-id").value; })[0];
     var numero = existing ? existing.numero
       : Math.max.apply(null, [0].concat(state.comunicati.map(function (c) { return c.numero || 0; }))) + 1;
@@ -500,13 +618,15 @@
     saveRow("site_comunicati", row).then(function () {
       var done = function () {
         msg("c-msg", "Comunicato salvato" + (row.published ? " e pubblicato." : " come bozza."), true);
+        logActivity(adminName, editing ? "Comunicato modificato" : row.published ? "Comunicato pubblicato" : "Bozza comunicato salvata",
+          "Comunicati", row.titolo + (row.published ? "" : " (bozza)"));
         loadAll();
       };
       if (row.published && $("c-add-update").checked) {
         addUpdate(row.data, "Comunicato", row.titolo, "comunicati.html#" + id).then(done, done);
       } else done();
     }).catch(function (err) { msg("c-msg", "Salvataggio non riuscito: " + err.message, false); });
-  });
+  }
 
   /* ---------- Sezioni albo / regolamento ---------- */
   function loadSection() {
@@ -521,6 +641,10 @@
   });
   $("s-save").addEventListener("click", function () {
     var key = $("s-key").value;
+    askIdentity("Chi sta modificando?", "Stai per salvare le modifiche a " + (key === "albo" ? "l'albo d'oro" : "il regolamento") + ".", "Conferma e salva")
+      .then(function (name) { if (name) doSaveSectionAdvanced(key, name); });
+  });
+  function doSaveSectionAdvanced(key, adminName) {
     var headers = { apikey: SUPABASE_KEY, "Content-Type": "application/json",
       Authorization: "Bearer " + token,
       Prefer: "return=representation,resolution=merge-duplicates" };
@@ -531,9 +655,11 @@
     }).then(function (r) {
       if (!r.ok) return r.text().then(function (t) { throw new Error(t.slice(0, 200)); });
       msg("s-msg", "Sezione salvata e pubblicata.", true);
+      logActivity(adminName, key === "albo" ? "Albo aggiornato" : "Regolamento modificato",
+        key === "albo" ? "Albo d'oro" : "Regolamento", "Modifica da modalità avanzata");
       loadAll();
     }).catch(function (e) { msg("s-msg", "Salvataggio non riuscito: " + e.message, false); });
-  });
+  }
 
   /* ---------- Aggiornamenti ---------- */
   function resetUpdate() {
@@ -554,6 +680,14 @@
   }
   $("update-form").addEventListener("submit", function (e) {
     e.preventDefault();
+    var editing = !!$("u-id").value;
+    askIdentity(editing ? "Chi sta modificando?" : "Chi sta pubblicando?",
+      (editing ? "Stai per salvare le modifiche alla notizia \u00ab" : "Stai per pubblicare la notizia \u00ab") + $("u-titolo").value.trim() + "\u00bb in home.",
+      editing ? "Conferma e salva" : "Conferma e pubblica")
+      .then(function (name) { if (name) doSaveUpdate(name); });
+  });
+  function doSaveUpdate(adminName) {
+    var editing = !!$("u-id").value;
     var existing = state.updates.filter(function (u) { return u.id === $("u-id").value; })[0];
     var row = {
       id: $("u-id").value || ("update-" + $("u-data").value + "-" + slug($("u-titolo").value)),
@@ -565,9 +699,10 @@
     };
     saveRow("site_updates", row).then(function () {
       msg("u-msg", "Notizia salvata.", true);
+      logActivity(adminName, editing ? "Notizia modificata" : "Notizia pubblicata", "Notizie home", row.titolo);
       loadAll();
     }).catch(function (err) { msg("u-msg", err.message, false); });
-  });
+  }
 
 
   /* ================= MODALITÀ SEMPLICE ================= */
@@ -589,6 +724,7 @@
     document.querySelectorAll(".simple-screen").forEach(function (s) {
       s.classList.toggle("active", s.id === "simple-" + name);
     });
+    if (name === "registro") loadActivity();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
   document.querySelectorAll("[data-simple-go]").forEach(function (b) {
@@ -842,10 +978,18 @@
   }
   function submitSimpleGiornale(publish) {
     if (!$("sg-titolo").value.trim()) { msg("sg-msg", "Manca il titolo: torna al passo 1.", false); goWizard(1); return; }
+    var editing = !!sgEditingId;
+    askIdentity(editing ? "Chi sta modificando?" : publish ? "Chi sta pubblicando?" : "Chi sta salvando?",
+      (editing ? "Stai per salvare le modifiche al giornale \u00ab" : publish ? "Stai per pubblicare il giornale \u00ab" : "Stai per salvare come bozza il giornale \u00ab") +
+        $("sg-titolo").value.trim() + "\u00bb (" + $("sg-giornata").value.trim() + ").",
+      editing ? "Conferma e salva" : publish ? "Conferma e pubblica" : "Conferma e salva bozza")
+      .then(function (name) { if (name) doSubmitSimpleGiornale(publish, name); });
+  }
+  function doSubmitSimpleGiornale(publish, adminName) {
     syncSimpleToAdvanced(publish);
     msg("sg-msg", publish ? "Pubblicazione in corso…" : "Salvataggio bozza…", true);
     var before = $("g-msg").textContent;
-    $("giornale-form").requestSubmit();
+    doSaveGiornale(adminName);
     var tries = 0;
     var timer = setInterval(function () {
       tries++;
@@ -912,10 +1056,15 @@
     });
     document.querySelectorAll("[data-sdel-g]").forEach(function (b) {
       b.addEventListener("click", function () {
-        if (!confirm("Eliminare questa edizione dall'archivio?")) return;
-        deleteRow("site_giornali", b.dataset.sdelG).then(loadAll)
-          .then(function () { msg("sa-msg", "✅ Edizione eliminata.", true); })
-          .catch(function (e) { msg("sa-msg", e.message, false); });
+        var g = state.giornali.filter(function (x) { return x.id === b.dataset.sdelG; })[0] || {};
+        askIdentity("Chi sta eliminando?", "Stai per eliminare il giornale \u00ab" + (g.titolo || "") + "\u00bb (" + (g.giornata || "") + ").", "Conferma ed elimina")
+          .then(function (name) {
+            if (!name) return;
+            deleteRow("site_giornali", b.dataset.sdelG).then(loadAll)
+              .then(function () { msg("sa-msg", "✅ Edizione eliminata.", true);
+                logActivity(name, "Giornale eliminato", "Archivio", (g.titolo || "") + " · " + (g.giornata || "")); })
+              .catch(function (e) { msg("sa-msg", e.message, false); });
+          });
       });
     });
     document.querySelectorAll("[data-sedit-c]").forEach(function (b) {
@@ -923,17 +1072,27 @@
     });
     document.querySelectorAll("[data-sdel-c]").forEach(function (b) {
       b.addEventListener("click", function () {
-        if (!confirm("Eliminare questo comunicato?")) return;
-        deleteRow("site_comunicati", b.dataset.sdelC).then(loadAll)
-          .catch(function (e) { msg("sc-msg", e.message, false); });
+        var c = state.comunicati.filter(function (x) { return x.id === b.dataset.sdelC; })[0] || {};
+        askIdentity("Chi sta eliminando?", "Stai per eliminare il comunicato \u00ab" + (c.titolo || "") + "\u00bb.", "Conferma ed elimina")
+          .then(function (name) {
+            if (!name) return;
+            deleteRow("site_comunicati", b.dataset.sdelC).then(loadAll)
+              .then(function () { logActivity(name, "Comunicato eliminato", "Comunicati", c.titolo || ""); })
+              .catch(function (e) { msg("sc-msg", e.message, false); });
+          });
       });
     });
     document.querySelectorAll("[data-sdel-u]").forEach(function (b) {
       b.addEventListener("click", function () {
-        if (!confirm("Eliminare questa notizia?")) return;
-        deleteRow("site_updates", b.dataset.sdelU).then(loadAll)
-          .then(function () { msg("su-msg", "✅ Notizia eliminata.", true); })
-          .catch(function (e) { msg("su-msg", e.message, false); });
+        var u = state.updates.filter(function (x) { return x.id === b.dataset.sdelU; })[0] || {};
+        askIdentity("Chi sta eliminando?", "Stai per eliminare la notizia \u00ab" + (u.titolo || "") + "\u00bb.", "Conferma ed elimina")
+          .then(function (name) {
+            if (!name) return;
+            deleteRow("site_updates", b.dataset.sdelU).then(loadAll)
+              .then(function () { msg("su-msg", "✅ Notizia eliminata.", true);
+                logActivity(name, "Notizia eliminata", "Notizie home", u.titolo || ""); })
+              .catch(function (e) { msg("su-msg", e.message, false); });
+          });
       });
     });
     initRegolamentoSimple();
@@ -961,6 +1120,14 @@
     if (!$("sc-titolo").value.trim() || !$("sc-body").value.trim()) {
       msg("sc-msg", "Servono titolo e testo.", false); return;
     }
+    var editing = !!scEditingId;
+    askIdentity(editing ? "Chi sta modificando?" : publish ? "Chi sta pubblicando?" : "Chi sta salvando?",
+      (editing ? "Stai per salvare le modifiche al comunicato \u00ab" : publish ? "Stai per pubblicare il comunicato \u00ab" : "Stai per salvare come bozza il comunicato \u00ab") +
+        $("sc-titolo").value.trim() + "\u00bb.",
+      editing ? "Conferma e salva" : publish ? "Conferma e pubblica" : "Conferma e salva bozza")
+      .then(function (name) { if (name) doSubmitSimpleComunicato(publish, name); });
+  }
+  function doSubmitSimpleComunicato(publish, adminName) {
     if (scEditingId) editComunicato(scEditingId); else resetComunicato();
     $("c-data").value = scEditingId ? $("c-data").value : today();
     $("c-label").value = $("sc-label").value;
@@ -974,7 +1141,7 @@
     $("c-published").checked = publish;
     $("c-add-update").checked = publish;
     var before = $("c-msg").textContent;
-    $("comunicato-form").requestSubmit();
+    doSaveComunicato(adminName);
     var tries = 0, timer = setInterval(function () {
       tries++;
       var t = $("c-msg").textContent;
@@ -998,7 +1165,7 @@
       document.querySelectorAll("[data-albo-tipo]").forEach(function (x) { x.classList.toggle("active", x === b); });
     });
   });
-  function saveSection(key, html, msgId, okText) {
+  function saveSection(key, html, msgId, okText, logInfo) {
     var headers = { apikey: SUPABASE_KEY, "Content-Type": "application/json",
       Authorization: "Bearer " + token, Prefer: "return=representation,resolution=merge-duplicates" };
     return fetch(SUPABASE_URL + "/rest/v1/site_sections?on_conflict=key", {
@@ -1009,6 +1176,7 @@
       if (!r.ok) return r.text().then(function (t) { throw new Error(t.slice(0, 200)); });
       if (state.sections[key]) state.sections[key].html = html;
       setMsgHtml(msgId, successHtml(okText, key === "albo" ? "albo-oro.html" : "regolamento.html"), true);
+      if (logInfo) logActivity(logInfo.name, logInfo.action, logInfo.section, logInfo.detail);
       return loadAll();
     }).catch(function (e) { msg(msgId, "Salvataggio non riuscito: " + e.message, false); });
   }
@@ -1041,7 +1209,15 @@
         out = html.slice(0, noteIdx) + table + html.slice(noteIdx);
       }
     }
-    saveSection("albo", out, "al-msg", "Aggiunto all'albo d'oro!");
+    askIdentity("Chi sta pubblicando?",
+      "Stai per aggiungere all'albo d'oro " + squadra + " (" + stagione + ", " +
+        (alboTipo === "torneo" ? "Torneo dei Rioni" : "Campionato") + ").", "Conferma e aggiungi")
+      .then(function (name) {
+        if (!name) return;
+        saveSection("albo", out, "al-msg", "Aggiunto all'albo d'oro!",
+          { name: name, action: "Albo aggiornato", section: "Albo d'oro",
+            detail: squadra + " · " + stagione + " (" + (alboTipo === "torneo" ? "Torneo dei Rioni" : "Campionato") + ")" });
+      });
   });
 
   /* ----- Regolamento semplice ----- */
@@ -1112,20 +1288,32 @@
       esc(a.title) + "</h2>\n" + textToArticleBody($("sr-text").value) + "\n</article>";
     var out = html.replace(a.full, rebuilt);
     if (out === html) { msg("sr-msg", "Non sono riuscito a ricostruire l'articolo: usa la modalità avanzata.", false); return; }
-    saveSection("regolamento", out, "sr-msg", "Regolamento aggiornato!");
+    askIdentity("Chi sta modificando?",
+      "Stai per salvare le modifiche all'articolo \u00ab" + a.title + "\u00bb del regolamento.", "Conferma e salva")
+      .then(function (name) {
+        if (!name) return;
+        saveSection("regolamento", out, "sr-msg", "Regolamento aggiornato!",
+          { name: name, action: "Regolamento modificato", section: "Regolamento",
+            detail: (a.number ? a.number + " · " : "") + a.title });
+      });
   });
 
   /* ----- Notizie semplice ----- */
   $("su-data").value = today();
   $("su-publish").addEventListener("click", function () {
     if (!$("su-titolo").value.trim()) { msg("su-msg", "Scrivi il titolo della notizia.", false); return; }
+    askIdentity("Chi sta pubblicando?",
+      "Stai per pubblicare la notizia \u00ab" + $("su-titolo").value.trim() + "\u00bb in home.", "Conferma e pubblica")
+      .then(function (name) { if (name) doPublishSimpleUpdate(name); });
+  });
+  function doPublishSimpleUpdate(adminName) {
     resetUpdate();
     $("u-data").value = $("su-data").value || today();
     $("u-tag").value = "Novità";
     $("u-href").value = $("su-href").value;
     $("u-titolo").value = $("su-titolo").value;
     var before = $("u-msg").textContent;
-    $("update-form").requestSubmit();
+    doSaveUpdate(adminName);
     var tries = 0, timer = setInterval(function () {
       tries++;
       var t = $("u-msg").textContent;
@@ -1137,7 +1325,7 @@
         } else msg("su-msg", t, false);
       } else if (tries > 60) clearInterval(timer);
     }, 500);
-  });
+  }
 
 
   /* ---------- Avvio ---------- */

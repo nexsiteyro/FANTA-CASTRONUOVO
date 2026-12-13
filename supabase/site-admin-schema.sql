@@ -142,3 +142,29 @@ create policy site_media_update on storage.objects
 drop policy if exists site_media_delete on storage.objects;
 create policy site_media_delete on storage.objects
   for delete to authenticated using (bucket_id = 'site-media' and public.is_site_admin());
+
+-- Registro attività: solo pubblicazioni/modifiche/eliminazioni (niente accessi).
+-- Nome admin dichiarato al momento dell'azione. Lettura/scrittura solo site admin.
+create table if not exists public.site_activity_logs (
+  id bigserial primary key,
+  admin_name text not null,
+  action text not null,
+  section text not null default '',
+  detail text not null default '',
+  created_at timestamptz not null default now()
+);
+
+alter table public.site_activity_logs enable row level security;
+
+drop policy if exists site_activity_logs_select on public.site_activity_logs;
+create policy site_activity_logs_select on public.site_activity_logs
+  for select to authenticated using (public.is_site_admin());
+drop policy if exists site_activity_logs_insert on public.site_activity_logs;
+create policy site_activity_logs_insert on public.site_activity_logs
+  for insert to authenticated with check (public.is_site_admin());
+
+revoke all on public.site_activity_logs from anon;
+grant select, insert on public.site_activity_logs to authenticated;
+grant usage, select on sequence public.site_activity_logs_id_seq to authenticated;
+grant select, insert, update, delete on public.site_activity_logs to service_role;
+grant usage, select on sequence public.site_activity_logs_id_seq to service_role;
