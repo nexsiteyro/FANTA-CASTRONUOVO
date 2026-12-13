@@ -72,8 +72,185 @@
     <div id="admin-panel" hidden>
       <div class="admin-topbar">
         <div><strong id="admin-who">ADMIN</strong><div class="admin-help">Le modifiche pubblicate sono subito visibili sul sito.</div></div>
-        <button class="btn-small" id="logout-btn" type="button">Esci</button>
+        <div class="admin-top-actions">
+          <label class="admin-mode-toggle"><input type="checkbox" id="advanced-toggle"> Modalità avanzata</label>
+          <button class="btn-small" id="logout-btn" type="button">Esci</button>
+        </div>
       </div>
+
+      <!-- MODALITÀ SEMPLICE -->
+      <div id="simple-wrap">
+        <div class="simple-screen active" id="simple-home">
+          <h2 class="simple-title">Cosa vuoi fare?</h2>
+          <p class="simple-sub">Scegli una cosa: ti guido passo passo, senza codici.</p>
+          <div class="simple-menu">
+            <button type="button" class="simple-big-btn primary" data-simple-go="giornale"><span class="simple-emoji">📰</span><strong>Pubblica il giornale</strong><small>Nuova edizione in 3 passi</small></button>
+            <button type="button" class="simple-big-btn" data-simple-go="comunicato"><span class="simple-emoji">📢</span><strong>Nuovo comunicato</strong><small>Solo titolo e testo</small></button>
+            <button type="button" class="simple-big-btn" data-simple-go="albo"><span class="simple-emoji">🏆</span><strong>Albo e Regolamento</strong><small>Aggiungi un campione o modifica una regola</small></button>
+            <button type="button" class="simple-big-btn" data-simple-go="notizie"><span class="simple-emoji">🗞️</span><strong>Notizie in home</strong><small>Avvisi degli ultimi 7 giorni</small></button>
+          </div>
+          <button type="button" class="simple-archive-link" data-simple-go="archivio">🗄️ Archivio giornali: modifica o elimina un'edizione</button>
+        </div>
+
+        <!-- GIORNALE GUIDATO -->
+        <div class="simple-screen" id="simple-giornale">
+          <button type="button" class="simple-back" data-simple-go="home">← Torna indietro</button>
+          <div class="admin-card simple-card">
+            <h2 id="sg-title">📰 Pubblica il giornale</h2>
+            <div class="wizard-steps" aria-label="Passi">
+              <span data-wiz-dot="1" class="active">1 · L'edizione</span>
+              <span data-wiz-dot="2">2 · I risultati</span>
+              <span data-wiz-dot="3">3 · Il racconto</span>
+            </div>
+
+            <div class="wizard-step active" data-wiz-step="1">
+              <p class="simple-label">Che giornale è?</p>
+              <div class="choice-row">
+                <button type="button" class="choice-btn active" data-sg-tipo="campionato">⚽ Campionato</button>
+                <button type="button" class="choice-btn" data-sg-tipo="torneo">🏆 Torneo dei Rioni</button>
+              </div>
+              <div class="admin-grid">
+                <div class="admin-field"><label>Numero edizione</label><input id="sg-numero" type="number" min="1" inputmode="numeric"></div>
+                <div class="admin-field"><label>Data</label><input id="sg-data" type="date"></div>
+              </div>
+              <div class="admin-field"><label>Giornata</label><input id="sg-giornata" placeholder="Es. Quattordicesima giornata"></div>
+              <div class="admin-field"><label>Titolo del giornale</label><input id="sg-titolo" placeholder="Es. La capolista cade, il campionato si riapre"></div>
+              <div class="admin-field"><label>Sottotitolo (facoltativo)</label><input id="sg-sottotitolo" placeholder="Una frase breve"></div>
+              <div class="admin-field"><label>Copertina</label>
+                <label class="cover-drop" id="sg-cover-drop">
+                  <input id="sg-file" type="file" accept="image/*" hidden>
+                  <img id="sg-cover-preview" alt="" hidden>
+                  <span id="sg-cover-text">📷 Tocca qui per caricare la copertina</span>
+                </label>
+                <div class="admin-help">Se non la carichi, resta quella precedente o nessuna copertina.</div>
+              </div>
+              <div class="wizard-nav"><span></span><button type="button" class="btn btn-primary btn-big" data-wiz-next="2">Avanti: i risultati →</button></div>
+            </div>
+
+            <div class="wizard-step" data-wiz-step="2">
+              <p class="simple-label">Inserisci i risultati delle 4 partite</p>
+              <div id="sg-matches"></div>
+              <div class="admin-msg err" id="sg-match-warn"></div>
+              <h3 class="simple-h3">Classifica aggiornata (automatica)</h3>
+              <div id="sg-standings-preview" class="standings-preview"></div>
+              <div class="wizard-nav">
+                <button type="button" class="btn-small btn-big" data-wiz-next="1">← Indietro</button>
+                <button type="button" class="btn btn-primary btn-big" data-wiz-next="3">Avanti: il racconto →</button>
+              </div>
+            </div>
+
+            <div class="wizard-step" data-wiz-step="3">
+              <button type="button" class="btn btn-primary btn-big btn-block" id="sg-generate">✍️ Genera il testo dai risultati</button>
+              <p class="admin-help">Crea introduzione, racconti delle partite e punto finale. Puoi modificarli come vuoi, oppure lasciarli così.</p>
+              <div class="admin-field"><label>Introduzione</label><textarea id="sg-lead" placeholder="Il riassunto della giornata"></textarea></div>
+              <div class="admin-field"><label>Racconti delle partite</label><textarea id="sg-reports" class="tall" placeholder="Un racconto per partita"></textarea></div>
+              <div class="admin-field"><label>Punto finale</label><textarea id="sg-verdict" placeholder="L'analisi della giornata"></textarea></div>
+              <div class="wizard-nav">
+                <button type="button" class="btn-small btn-big" data-wiz-next="2">← Indietro</button>
+                <button type="button" class="btn-small btn-big" id="sg-draft">Salva bozza</button>
+              </div>
+              <button type="button" class="btn btn-primary btn-huge btn-block" id="sg-publish">✅ Pubblica il giornale</button>
+              <div class="admin-msg" id="sg-msg"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- COMUNICATO SEMPLICE -->
+        <div class="simple-screen" id="simple-comunicato">
+          <button type="button" class="simple-back" data-simple-go="home">← Torna indietro</button>
+          <div class="admin-card simple-card">
+            <h2>📢 Nuovo comunicato</h2>
+            <p class="simple-sub">Scrivi titolo e testo: data e notizia in home sono automatiche.</p>
+            <div class="admin-field"><label>Titolo</label><input id="sc-titolo" placeholder="Es. Apertura mercato invernale"></div>
+            <div class="admin-field"><label>Argomento</label>
+              <select id="sc-label">
+                <option value="REGOLAMENTAZIONE MERCATO">Mercato</option>
+                <option value="AMMINISTRAZIONE E FINANZE">Amministrazione</option>
+                <option value="NOVITÀ">Novità</option>
+                <option value="REGOLAMENTO">Regolamento</option>
+                <option value="COMUNICATO UFFICIALE">Altro</option>
+              </select></div>
+            <div class="admin-field"><label>Testo</label><textarea id="sc-body" class="tall" placeholder="Scrivi qui il comunicato.&#10;&#10;Per un nuovo paragrafo, lascia una riga vuota."></textarea></div>
+            <details class="simple-details">
+              <summary>Aggiungi tabella (facoltativo)</summary>
+              <div id="sc-brief-rows"></div>
+            </details>
+            <button type="button" class="btn btn-primary btn-huge btn-block" id="sc-publish">✅ Pubblica il comunicato</button>
+            <div class="wizard-nav"><span></span><button type="button" class="btn-small btn-big" id="sc-draft">Salva bozza</button></div>
+            <div class="admin-msg" id="sc-msg"></div>
+            <h3 class="simple-h3">Comunicati già pubblicati</h3>
+            <div class="admin-list" id="simple-comunicati-list"></div>
+          </div>
+        </div>
+
+        <!-- ARCHIVIO SEMPLICE -->
+        <div class="simple-screen" id="simple-archivio">
+          <button type="button" class="simple-back" data-simple-go="home">← Torna indietro</button>
+          <h2 class="simple-title">🗄️ Archivio giornali</h2>
+          <p class="simple-sub">Tocca Modifica per correggere un'edizione.</p>
+          <div class="archive-cards" id="simple-archive-list"></div>
+          <div class="admin-msg" id="sa-msg"></div>
+        </div>
+
+        <!-- ALBO E REGOLAMENTO SEMPLICE -->
+        <div class="simple-screen" id="simple-albo">
+          <button type="button" class="simple-back" data-simple-go="home">← Torna indietro</button>
+          <div class="admin-card simple-card">
+            <h2>🏆 Aggiungi all'albo d'oro</h2>
+            <p class="simple-sub">Compila questi campi: la riga viene aggiunta da sola, senza codici.</p>
+            <div class="choice-row">
+              <button type="button" class="choice-btn active" data-albo-tipo="campionato">⚽ Campionato</button>
+              <button type="button" class="choice-btn" data-albo-tipo="torneo">🏆 Torneo dei Rioni</button>
+            </div>
+            <div class="admin-grid">
+              <div class="admin-field"><label>Stagione</label><input id="al-stagione" placeholder="Es. 2026/2027"></div>
+              <div class="admin-field"><label>Squadra campione</label><input id="al-squadra" placeholder="Nome squadra"></div>
+              <div class="admin-field"><label>Allenatore</label><input id="al-allenatore" placeholder="Nome"></div>
+              <div class="admin-field"><label>Punti (facoltativo)</label><input id="al-punti" type="number" min="0" inputmode="numeric"></div>
+            </div>
+            <button type="button" class="btn btn-primary btn-huge btn-block" id="al-save">✅ Aggiungi all'albo</button>
+            <div class="admin-msg" id="al-msg"></div>
+          </div>
+          <div class="admin-card simple-card" style="margin-top:18px">
+            <h2>📜 Modifica il regolamento</h2>
+            <p class="simple-sub">Scegli l'articolo, cambia il testo in parole normali e salva.</p>
+            <div class="admin-field"><label>Scegli l'articolo da modificare</label><select id="sr-article"></select></div>
+            <div class="admin-field"><label>Testo dell'articolo</label><textarea id="sr-text" class="tall" style="min-height:300px"></textarea>
+              <div class="admin-help">Un paragrafo per blocco, separato da una riga vuota. Le righe che iniziano con «- » diventano un elenco.</div></div>
+            <button type="button" class="btn btn-primary btn-huge btn-block" id="sr-save">✅ Salva la modifica</button>
+            <div class="admin-msg" id="sr-msg"></div>
+          </div>
+        </div>
+
+        <!-- NOTIZIE SEMPLICE -->
+        <div class="simple-screen" id="simple-notizie">
+          <button type="button" class="simple-back" data-simple-go="home">← Torna indietro</button>
+          <div class="admin-card simple-card">
+            <h2>🗞️ Notizia in home</h2>
+            <p class="simple-sub">Resta visibile in home per 7 giorni.</p>
+            <div class="admin-field"><label>Titolo della notizia</label><input id="su-titolo" placeholder="Es. Aperto il mercato invernale"></div>
+            <div class="admin-grid">
+              <div class="admin-field"><label>Data</label><input id="su-data" type="date"></div>
+              <div class="admin-field"><label>Dove porta chi la tocca?</label>
+                <select id="su-href">
+                  <option value="index.html#ultimo-giornale">Ultimo giornale</option>
+                  <option value="comunicati.html">Ultimo comunicato</option>
+                  <option value="archivio.html">Archivio giornali</option>
+                  <option value="comunicati.html">Comunicati</option>
+                  <option value="asta-riparazione.html">Asta di riparazione</option>
+                  <option value="albo-oro.html">Albo d'oro</option>
+                  <option value="regolamento.html">Regolamento</option>
+                </select></div>
+            </div>
+            <button type="button" class="btn btn-primary btn-huge btn-block" id="su-publish">✅ Pubblica la notizia</button>
+            <div class="admin-msg" id="su-msg"></div>
+            <h3 class="simple-h3">Notizie in home ora</h3>
+            <div class="admin-list" id="simple-updates-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="advanced-wrap" hidden>
       <div class="admin-tabs" role="tablist">
         <button type="button" data-tab="giornale" class="active">Giornale</button>
         <button type="button" data-tab="comunicati">Comunicati</button>
@@ -224,6 +401,7 @@
           <div class="admin-list" id="updates-list"></div>
         </div>
       </div>
+      </div><!-- /advanced-wrap -->
 
     </div>
   </div>

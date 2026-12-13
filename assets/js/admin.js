@@ -174,6 +174,7 @@
       renderLists();
       loadSection();
       suggestNumero();
+      if (!sgEditingId && !$("sg-titolo").value) resetSimpleGiornale();
     }).catch(function (e) { msg("g-msg", "Caricamento dati non riuscito: " + e.message, false); });
   }
   function draftBadge(p) { return p ? "" : '<span class="badge-draft">BOZZA</span>'; }
@@ -198,6 +199,7 @@
         '<button class="btn-small danger" data-del-u="' + esc(u.id) + '">Elimina</button></div></div>';
     }).join("") || "<p>Nessuna notizia.</p>";
     bindListButtons();
+    if (typeof renderSimpleLists === "function") renderSimpleLists();
   }
   function bindListButtons() {
     document.querySelectorAll("[data-edit-g]").forEach(function (b) {
@@ -566,6 +568,577 @@
       loadAll();
     }).catch(function (err) { msg("u-msg", err.message, false); });
   });
+
+
+  /* ================= MODALITÀ SEMPLICE ================= */
+  var TEAMS = ["FC Manca", "ACD Allegrettihad", "Bulfaro Spa", "Lukania BS",
+    "Cazz che t futt", "Messi Malen FC", "Borgo Castronuovo", "AL-NASK"];
+  var GROUPS = { "Gruppo A": ["FC Manca", "Messi Malen FC", "Bulfaro Spa", "Cazz che t futt"],
+                 "Gruppo B": ["ACD Allegrettihad", "Lukania BS", "Borgo Castronuovo", "AL-NASK"] };
+  var ORDINALI = ["", "Prima", "Seconda", "Terza", "Quarta", "Quinta", "Sesta", "Settima",
+    "Ottava", "Nona", "Decima", "Undicesima", "Dodicesima", "Tredicesima", "Quattordicesima",
+    "Quindicesima", "Sedicesima", "Diciassettesima", "Diciottesima", "Diciannovesima",
+    "Ventesima", "Ventunesima", "Ventiduesima", "Ventitreesima", "Ventiquattresima",
+    "Venticinquesima", "Ventiseiesima", "Ventisettesima", "Ventottesima", "Ventinovesima",
+    "Trentesima", "Trentunesima", "Trentaduesima", "Trentatreesima", "Trentaquattresima",
+    "Trentacinquesima", "Trentaseiesima", "Trentasettesima", "Trentottesima", "Trentanovesima", "Quarantesima"];
+  var sgTipo = "campionato", alboTipo = "campionato", sgEditingId = "";
+
+  function ordinal(n) { return ORDINALI[n] ? ORDINALI[n] + " giornata" : "Giornata " + n; }
+  function showSimple(name) {
+    document.querySelectorAll(".simple-screen").forEach(function (s) {
+      s.classList.toggle("active", s.id === "simple-" + name);
+    });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+  document.querySelectorAll("[data-simple-go]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      if (b.dataset.simpleGo === "giornale" && !sgEditingId) resetSimpleGiornale();
+      showSimple(b.dataset.simpleGo);
+    });
+  });
+  $("advanced-toggle").addEventListener("change", function () {
+    var adv = this.checked;
+    $("advanced-wrap").hidden = !adv;
+    $("simple-wrap").hidden = adv;
+    if (!adv) showSimple("home");
+  });
+  function successHtml(text, href) {
+    return '<div class="success-box"><div class="big">✅ ' + esc(text) + '</div>' +
+      (href ? '<p><a href="' + esc(href) + '" target="_blank" rel="noopener"><strong>Vedi sul sito →</strong></a></p>' : "") + "</div>";
+  }
+  function setMsgHtml(id, html, ok) {
+    var el = $(id); el.innerHTML = html; el.className = "admin-msg " + (ok ? "ok" : "err");
+  }
+
+  /* ----- Giornale guidato ----- */
+  function teamOptions(selected) {
+    return TEAMS.map(function (t) {
+      return '<option' + (t === selected ? " selected" : "") + ">" + esc(t) + "</option>";
+    }).join("");
+  }
+  function buildMatches(tipo, existing) {
+    var box = $("sg-matches"), html = "";
+    var rows = existing && existing.length ? existing : null;
+    function row(i, group, home, away, hg, ag) {
+      return '<div class="match-row" data-match="' + i + '" data-group="' + esc(group || "") + '">' +
+        '<div class="match-grid">' +
+        '<select data-m-home aria-label="Squadra di casa">' + teamOptions(home) + "</select>" +
+        '<input data-m-hg type="number" min="0" max="30" inputmode="numeric" value="' + (hg == null ? 0 : hg) + '" aria-label="Gol casa">' +
+        '<span class="match-dash">–</span>' +
+        '<input data-m-ag type="number" min="0" max="30" inputmode="numeric" value="' + (ag == null ? 0 : ag) + '" aria-label="Gol ospite">' +
+        '<select data-m-away aria-label="Squadra ospite">' + teamOptions(away) + "</select>" +
+        "</div></div>";
+    }
+    if (rows) {
+      var lastGroup = null;
+      rows.forEach(function (r, i) {
+        if (r.group && r.group !== lastGroup) { lastGroup = r.group; html += '<div class="match-group">' + esc(r.group) + "</div>"; }
+        html += row(i, r.group, r.home, r.away, r.home_goals, r.away_goals);
+      });
+    } else if (tipo === "torneo") {
+      var i = 0;
+      Object.keys(GROUPS).forEach(function (g) {
+        html += '<div class="match-group">' + esc(g) + "</div>";
+        var t = GROUPS[g];
+        html += row(i++, g, t[0], t[1]); html += row(i++, g, t[2], t[3]);
+      });
+    } else {
+      for (var j = 0; j < 4; j++) html += row(j, "", TEAMS[j * 2], TEAMS[j * 2 + 1]);
+    }
+    box.innerHTML = html;
+    box.querySelectorAll("select,input").forEach(function (el) {
+      el.addEventListener("change", updateStandingsPreview);
+      el.addEventListener("input", updateStandingsPreview);
+    });
+    updateStandingsPreview();
+  }
+  function simpleResults() {
+    return Array.prototype.map.call(document.querySelectorAll("#sg-matches .match-row"), function (r) {
+      return { group: r.dataset.group || "",
+        home: r.querySelector("[data-m-home]").value,
+        away: r.querySelector("[data-m-away]").value,
+        home_goals: parseInt(r.querySelector("[data-m-hg]").value, 10) || 0,
+        away_goals: parseInt(r.querySelector("[data-m-ag]").value, 10) || 0 };
+    });
+  }
+  function computeStandings(tipo, results, excludeId, giornata) {
+    var prev = state.giornali.filter(function (g) {
+      return g.tipo === tipo && g.published && g.id !== excludeId && g.standings && g.standings.length;
+    })[0];
+    var tables = {}, order = [];
+    function ensure(title) { if (!tables[title]) { tables[title] = {}; order.push(title); } return tables[title]; }
+    if (prev) prev.standings.forEach(function (s) {
+      var t = ensure(s.title);
+      (s.rows || []).forEach(function (r) { t[r.team] = { team: r.team, points: +r.points || 0, note: r.note || "" }; });
+    });
+    results.forEach(function (r) {
+      var title;
+      if (r.group) {
+        title = order.filter(function (t) { return t.toLowerCase().indexOf(r.group.toLowerCase()) >= 0; })[0]
+          || (r.group + " · dopo la " + giornata.toLowerCase());
+      } else title = order[0] || ("La classifica dopo la " + giornata.toLowerCase());
+      var t = ensure(title);
+      [r.home, r.away].forEach(function (team) { if (!t[team]) t[team] = { team: team, points: 0, note: "" }; });
+      if (r.home_goals > r.away_goals) t[r.home].points += 3;
+      else if (r.home_goals < r.away_goals) t[r.away].points += 3;
+      else { t[r.home].points += 1; t[r.away].points += 1; }
+    });
+    return order.map(function (title) {
+      var newTitle = title;
+      if (/dopo la/i.test(title)) newTitle = title.replace(/dopo la.*/i, "dopo la " + giornata.toLowerCase());
+      else if (tipo === "campionato") newTitle = "La classifica dopo la " + giornata.toLowerCase();
+      return { title: newTitle, rows: Object.values(tables[title]).sort(function (a, b) { return b.points - a.points; }) };
+    });
+  }
+  function updateStandingsPreview() {
+    var results = simpleResults();
+    var seen = {}, dup = [];
+    results.forEach(function (r) {
+      [r.home, r.away].forEach(function (t) { if (seen[t]) dup.push(t); seen[t] = true; });
+      if (r.home === r.away) dup.push(r.home);
+    });
+    var warn = $("sg-match-warn");
+    if (dup.length) { warn.textContent = "⚠️ Controlla le squadre: " + dup[0] + " compare più di una volta."; warn.style.display = "block"; }
+    else warn.style.display = "none";
+    var standings = computeStandings(sgTipo, results, sgEditingId, $("sg-giornata").value || "giornata");
+    $("sg-standings-preview").innerHTML = standings.map(function (s) {
+      return "<h4>" + esc(s.title) + "</h4><table>" + s.rows.map(function (r, i) {
+        return "<tr><td>" + (i + 1) + "</td><td>" + esc(r.team) + '</td><td class="pts">' + r.points + "</td></tr>";
+      }).join("") + "</table>";
+    }).join("");
+    return standings;
+  }
+  function nextNumero(tipo) {
+    var nums = state.giornali.filter(function (g) { return g.tipo === tipo && g.numero; })
+      .map(function (g) { return g.numero; });
+    return nums.length ? Math.max.apply(null, nums) + 1 : 1;
+  }
+  function resetSimpleGiornale() {
+    sgEditingId = "";
+    $("sg-title").textContent = "📰 Pubblica il giornale";
+    $("sg-numero").value = nextNumero(sgTipo);
+    $("sg-data").value = today();
+    $("sg-giornata").value = ordinal(+$("sg-numero").value);
+    $("sg-titolo").value = ""; $("sg-sottotitolo").value = "";
+    $("sg-lead").value = ""; $("sg-reports").value = ""; $("sg-verdict").value = "";
+    $("sg-file").value = ""; $("sg-cover-preview").hidden = true;
+    $("sg-cover-text").textContent = "📷 Tocca qui per caricare la copertina";
+    $("sg-msg").className = "admin-msg"; $("sg-msg").textContent = "";
+    buildMatches(sgTipo);
+    goWizard(1);
+  }
+  function goWizard(n) {
+    document.querySelectorAll("[data-wiz-step]").forEach(function (s) {
+      s.classList.toggle("active", +s.dataset.wizStep === n);
+    });
+    document.querySelectorAll("[data-wiz-dot]").forEach(function (s) {
+      s.classList.toggle("active", +s.dataset.wizDot === n);
+    });
+    if (n === 2) updateStandingsPreview();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+  document.querySelectorAll("[data-wiz-next]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var n = +b.dataset.wizNext;
+      if (n === 2 && !$("sg-titolo").value.trim()) {
+        $("sg-titolo").value = $("sg-giornata").value.trim() + ": risultati e classifica";
+      }
+      goWizard(n);
+    });
+  });
+  document.querySelectorAll("[data-sg-tipo]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      sgTipo = b.dataset.sgTipo;
+      document.querySelectorAll("[data-sg-tipo]").forEach(function (x) { x.classList.toggle("active", x === b); });
+      if (!sgEditingId) {
+        $("sg-numero").value = nextNumero(sgTipo);
+        $("sg-giornata").value = ordinal(+$("sg-numero").value);
+      }
+      buildMatches(sgTipo);
+    });
+  });
+  $("sg-numero").addEventListener("change", function () {
+    if (!sgEditingId) $("sg-giornata").value = ordinal(+this.value || 1);
+  });
+  $("sg-file").addEventListener("change", function () {
+    var f = this.files[0];
+    if (!f) return;
+    var img = $("sg-cover-preview");
+    img.src = URL.createObjectURL(f); img.hidden = false;
+    $("sg-cover-text").textContent = "✅ Copertina scelta: " + f.name + " (tocca per cambiarla)";
+  });
+  function generateText() {
+    var results = simpleResults();
+    var giornata = $("sg-giornata").value.trim() || "giornata";
+    var standings = computeStandings(sgTipo, results, sgEditingId, giornata);
+    var wins = results.filter(function (r) { return r.home_goals !== r.away_goals; });
+    var draws = results.length - wins.length;
+    var goals = results.reduce(function (a, r) { return a + r.home_goals + r.away_goals; }, 0);
+    var leader = standings.length && standings[0].rows.length ? standings[0].rows[0] : null;
+    var comp = sgTipo === "torneo" ? "Torneo dei Rioni" : "Fanta Castronuovo";
+    $("sg-lead").value = "La " + giornata.toLowerCase() + " del " + comp + " regala " + goals +
+      " gol in " + results.length + " partite" + (draws ? ", con " + draws + (draws === 1 ? " pareggio" : " pareggi") : " e nessuna divisione della posta") +
+      ". " + wins.map(function (r) {
+        var w = r.home_goals > r.away_goals ? r.home : r.away;
+        var l = r.home_goals > r.away_goals ? r.away : r.home;
+        return w + " supera " + l + " " + Math.max(r.home_goals, r.away_goals) + "-" + Math.min(r.home_goals, r.away_goals);
+      }).join(", ") + "." +
+      (leader ? " In classifica comanda " + leader.team + " a quota " + leader.points + " punti." : "");
+    $("sg-reports").value = results.map(function (r) {
+      var title, body;
+      if (r.home_goals === r.away_goals) {
+        title = r.home + " e " + r.away + " si dividono la posta: " + r.home_goals + "-" + r.away_goals;
+        body = "**Un punto a testa.** " + r.home + " e " + r.away + " chiudono sul " + r.home_goals + "-" + r.away_goals +
+          ": una sfida equilibrata che muove la classifica di entrambe, senza però dare la spinta decisiva a nessuna delle due.";
+      } else {
+        var w = r.home_goals > r.away_goals ? r.home : r.away;
+        var l = r.home_goals > r.away_goals ? r.away : r.home;
+        var diff = Math.abs(r.home_goals - r.away_goals);
+        title = w + " batte " + l + " " + r.home_goals + "-" + r.away_goals;
+        body = "**Tre punti pesanti per " + w + ".** " + (diff >= 3 ? "Successo netto e senza discussioni" :
+          diff === 2 ? "Vittoria convincente" : "Vittoria di misura, sofferta fino alla fine") +
+          " contro " + l + ", che esce a mani vuote da questa " + giornata.toLowerCase() +
+          ". Un risultato che pesa sulla classifica e sulle ambizioni di entrambe le squadre.";
+      }
+      return title + "\n" + body;
+    }).join("\n---\n");
+    var verdict = [];
+    if (leader) {
+      var second = standings[0].rows[1];
+      verdict.push("Al termine della " + giornata.toLowerCase() + " è " + leader.team + " a guardare tutti dall'alto con " +
+        leader.points + " punti" + (second ? ", davanti a " + second.team + " fermo a " + second.points : "") + ".");
+      var last = standings[0].rows[standings[0].rows.length - 1];
+      if (last && last.team !== leader.team) verdict.push("In coda resta " + last.team + " a quota " + last.points +
+        ": serve una svolta per rientrare nella corsa.");
+    }
+    verdict.push("Il " + comp + " entra sempre più nel vivo: ogni partita può cambiare gli equilibri e nessuno può permettersi passi falsi.");
+    $("sg-verdict").value = verdict.join("\n\n");
+    msg("sg-msg", "Testo generato dai risultati: leggilo, correggilo se vuoi, poi pubblica.", true);
+  }
+  $("sg-generate").addEventListener("click", generateText);
+  function syncSimpleToAdvanced(publish) {
+    if (sgEditingId) editGiornale(sgEditingId); else resetGiornale();
+    $("g-tipo").value = sgTipo;
+    $("g-numero").value = $("sg-numero").value;
+    $("g-data").value = $("sg-data").value || today();
+    $("g-giornata").value = $("sg-giornata").value;
+    $("g-titolo").value = $("sg-titolo").value;
+    $("g-home-title").value = $("sg-titolo").value.toUpperCase();
+    $("g-sottotitolo").value = $("sg-sottotitolo").value;
+    $("g-lead").value = $("sg-lead").value;
+    var results = simpleResults();
+    $("g-results").value = resultsToText(results);
+    $("g-standings").value = standingsToText(computeStandings(sgTipo, results, sgEditingId, $("sg-giornata").value || "giornata"));
+    $("g-reports").value = $("sg-reports").value;
+    $("g-verdict-title").value = "Il punto sulla " + ($("sg-giornata").value || "giornata").toLowerCase();
+    $("g-verdict").value = $("sg-verdict").value;
+    $("g-published").checked = publish;
+    $("g-add-update").checked = publish;
+    var f = $("sg-file").files[0];
+    if (f) {
+      try { var dt = new DataTransfer(); dt.items.add(f); $("g-file").files = dt.files; } catch (e) {}
+    }
+  }
+  function submitSimpleGiornale(publish) {
+    if (!$("sg-titolo").value.trim()) { msg("sg-msg", "Manca il titolo: torna al passo 1.", false); goWizard(1); return; }
+    syncSimpleToAdvanced(publish);
+    msg("sg-msg", publish ? "Pubblicazione in corso…" : "Salvataggio bozza…", true);
+    var before = $("g-msg").textContent;
+    $("giornale-form").requestSubmit();
+    var tries = 0;
+    var timer = setInterval(function () {
+      tries++;
+      var t = $("g-msg").textContent;
+      if (t && t !== before && /salvata|non riuscito/i.test(t)) {
+        clearInterval(timer);
+        if (/non riuscito/i.test(t)) msg("sg-msg", t, false);
+        else {
+          setMsgHtml("sg-msg", successHtml(publish ? "Giornale pubblicato!" : "Bozza salvata!", publish ? "index.html#ultimo-giornale" : ""), true);
+          sgEditingId = "";
+        }
+      } else if (tries > 60) { clearInterval(timer); msg("sg-msg", "Controlla nell'archivio se l'edizione è stata salvata.", false); }
+    }, 500);
+  }
+  $("sg-publish").addEventListener("click", function () { submitSimpleGiornale(true); });
+  $("sg-draft").addEventListener("click", function () { submitSimpleGiornale(false); });
+  function editSimpleGiornale(id) {
+    var g = state.giornali.filter(function (x) { return x.id === id; })[0];
+    if (!g) return;
+    sgEditingId = id; sgTipo = g.tipo;
+    document.querySelectorAll("[data-sg-tipo]").forEach(function (x) {
+      x.classList.toggle("active", x.dataset.sgTipo === sgTipo);
+    });
+    $("sg-title").textContent = "✏️ Modifica: " + g.titolo;
+    $("sg-numero").value = g.numero || "";
+    $("sg-data").value = g.data || today();
+    $("sg-giornata").value = g.giornata || "";
+    $("sg-titolo").value = g.titolo || "";
+    $("sg-sottotitolo").value = g.sottotitolo || "";
+    $("sg-lead").value = g.lead || "";
+    $("sg-reports").value = reportsToText(g.reports);
+    $("sg-verdict").value = htmlToParagraphs(g.verdict_html);
+    $("sg-file").value = "";
+    var img = $("sg-cover-preview");
+    if (g.immagine) { img.src = g.immagine; img.hidden = false; $("sg-cover-text").textContent = "Copertina attuale (tocca per cambiarla)"; }
+    else { img.hidden = true; $("sg-cover-text").textContent = "📷 Tocca qui per caricare la copertina"; }
+    buildMatches(sgTipo, g.results && g.results.length ? g.results : null);
+    showSimple("giornale"); goWizard(1);
+  }
+
+  /* ----- Liste semplici ----- */
+  function renderSimpleLists() {
+    $("simple-archive-list").innerHTML = state.giornali.map(function (g) {
+      return '<div class="archive-card">' +
+        (g.immagine ? '<img src="' + esc(g.immagine) + '" alt="">' : "") +
+        '<div class="body"><strong>' + esc(g.titolo) + draftBadge(g.published) + "</strong><small>" +
+        esc(g.tipo === "torneo" ? "Torneo dei Rioni" : "Campionato") + " · " + esc(g.giornata) +
+        (g.data ? " · " + esc(g.data) : "") + '</small><div class="ops">' +
+        '<button class="btn-small" data-sedit-g="' + esc(g.id) + '">✏️ Modifica</button>' +
+        '<button class="btn-small danger" data-sdel-g="' + esc(g.id) + '">Elimina</button></div></div></div>';
+    }).join("") || "<p>Nessuna edizione.</p>";
+    $("simple-comunicati-list").innerHTML = state.comunicati.map(function (c) {
+      return '<div class="admin-item"><div><strong>' + esc(c.titolo) + draftBadge(c.published) +
+        "</strong><small>" + esc(c.data) + '</small></div><div class="ops">' +
+        '<button class="btn-small" data-sedit-c="' + esc(c.id) + '">✏️ Modifica</button>' +
+        '<button class="btn-small danger" data-sdel-c="' + esc(c.id) + '">Elimina</button></div></div>';
+    }).join("") || "<p>Nessun comunicato.</p>";
+    $("simple-updates-list").innerHTML = state.updates.map(function (u) {
+      return '<div class="admin-item"><div><strong>' + esc(u.titolo) + "</strong><small>" + esc(u.data) +
+        '</small></div><div class="ops"><button class="btn-small danger" data-sdel-u="' + esc(u.id) + '">Elimina</button></div></div>';
+    }).join("") || "<p>Nessuna notizia.</p>";
+    document.querySelectorAll("[data-sedit-g]").forEach(function (b) {
+      b.addEventListener("click", function () { editSimpleGiornale(b.dataset.seditG); });
+    });
+    document.querySelectorAll("[data-sdel-g]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        if (!confirm("Eliminare questa edizione dall'archivio?")) return;
+        deleteRow("site_giornali", b.dataset.sdelG).then(loadAll)
+          .then(function () { msg("sa-msg", "✅ Edizione eliminata.", true); })
+          .catch(function (e) { msg("sa-msg", e.message, false); });
+      });
+    });
+    document.querySelectorAll("[data-sedit-c]").forEach(function (b) {
+      b.addEventListener("click", function () { editSimpleComunicato(b.dataset.seditC); });
+    });
+    document.querySelectorAll("[data-sdel-c]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        if (!confirm("Eliminare questo comunicato?")) return;
+        deleteRow("site_comunicati", b.dataset.sdelC).then(loadAll)
+          .catch(function (e) { msg("sc-msg", e.message, false); });
+      });
+    });
+    document.querySelectorAll("[data-sdel-u]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        if (!confirm("Eliminare questa notizia?")) return;
+        deleteRow("site_updates", b.dataset.sdelU).then(loadAll)
+          .then(function () { msg("su-msg", "✅ Notizia eliminata.", true); })
+          .catch(function (e) { msg("su-msg", e.message, false); });
+      });
+    });
+    initRegolamentoSimple();
+  }
+
+  /* ----- Comunicato semplice ----- */
+  $("sc-brief-rows").innerHTML = [1, 2, 3].map(function (i) {
+    return '<div class="brief-row"><input id="sc-b' + i + 'l" placeholder="Es. Scadenza" style="border:1px solid var(--line);border-radius:10px;padding:12px;font:inherit">' +
+      '<input id="sc-b' + i + 'v" placeholder="Es. 31 dicembre" style="border:1px solid var(--line);border-radius:10px;padding:12px;font:inherit"></div>';
+  }).join("");
+  var scEditingId = "";
+  function editSimpleComunicato(id) {
+    var c = state.comunicati.filter(function (x) { return x.id === id; })[0];
+    if (!c) return;
+    scEditingId = id;
+    $("sc-titolo").value = c.titolo || "";
+    $("sc-body").value = /<(ul|ol|div|a)\b/.test(c.body_html || "") ? htmlToParagraphs(c.body_html) : htmlToParagraphs(c.body_html);
+    [1, 2, 3].forEach(function (i) {
+      var b = (c.brief || [])[i - 1] || {};
+      $("sc-b" + i + "l").value = b.label || ""; $("sc-b" + i + "v").value = b.value || "";
+    });
+    showSimple("comunicato");
+  }
+  function submitSimpleComunicato(publish) {
+    if (!$("sc-titolo").value.trim() || !$("sc-body").value.trim()) {
+      msg("sc-msg", "Servono titolo e testo.", false); return;
+    }
+    if (scEditingId) editComunicato(scEditingId); else resetComunicato();
+    $("c-data").value = scEditingId ? $("c-data").value : today();
+    $("c-label").value = $("sc-label").value;
+    $("c-indice").value = $("sc-titolo").value.trim().split(/\s+/).slice(0, 5).join(" ");
+    $("c-titolo").value = $("sc-titolo").value;
+    [1, 2, 3].forEach(function (i) {
+      $("c-b" + i + "l").value = $("sc-b" + i + "l").value;
+      $("c-b" + i + "v").value = $("sc-b" + i + "v").value;
+    });
+    $("c-body").value = $("sc-body").value;
+    $("c-published").checked = publish;
+    $("c-add-update").checked = publish;
+    var before = $("c-msg").textContent;
+    $("comunicato-form").requestSubmit();
+    var tries = 0, timer = setInterval(function () {
+      tries++;
+      var t = $("c-msg").textContent;
+      if (t && t !== before && /salvato|non riuscito/i.test(t)) {
+        clearInterval(timer);
+        if (/non riuscito/i.test(t)) msg("sc-msg", t, false);
+        else {
+          setMsgHtml("sc-msg", successHtml(publish ? "Comunicato pubblicato!" : "Bozza salvata!", publish ? "comunicati.html" : ""), true);
+          scEditingId = ""; $("sc-titolo").value = ""; $("sc-body").value = "";
+        }
+      } else if (tries > 60) clearInterval(timer);
+    }, 500);
+  }
+  $("sc-publish").addEventListener("click", function () { submitSimpleComunicato(true); });
+  $("sc-draft").addEventListener("click", function () { submitSimpleComunicato(false); });
+
+  /* ----- Albo semplice ----- */
+  document.querySelectorAll("[data-albo-tipo]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      alboTipo = b.dataset.alboTipo;
+      document.querySelectorAll("[data-albo-tipo]").forEach(function (x) { x.classList.toggle("active", x === b); });
+    });
+  });
+  function saveSection(key, html, msgId, okText) {
+    var headers = { apikey: SUPABASE_KEY, "Content-Type": "application/json",
+      Authorization: "Bearer " + token, Prefer: "return=representation,resolution=merge-duplicates" };
+    return fetch(SUPABASE_URL + "/rest/v1/site_sections?on_conflict=key", {
+      method: "POST", headers: headers,
+      body: JSON.stringify({ key: key, titolo: key === "albo" ? "Albo d'oro" : "Regolamento",
+        html: html, updated_at: new Date().toISOString() })
+    }).then(function (r) {
+      if (!r.ok) return r.text().then(function (t) { throw new Error(t.slice(0, 200)); });
+      if (state.sections[key]) state.sections[key].html = html;
+      setMsgHtml(msgId, successHtml(okText, key === "albo" ? "albo-oro.html" : "regolamento.html"), true);
+      return loadAll();
+    }).catch(function (e) { msg(msgId, "Salvataggio non riuscito: " + e.message, false); });
+  }
+  $("al-save").addEventListener("click", function () {
+    var stagione = $("al-stagione").value.trim(), squadra = $("al-squadra").value.trim();
+    var allenatore = $("al-allenatore").value.trim(), punti = $("al-punti").value.trim();
+    if (!stagione || !squadra) { msg("al-msg", "Servono almeno stagione e squadra campione.", false); return; }
+    var html = (state.sections.albo || {}).html || "";
+    if (!html) { msg("al-msg", "Albo non caricato: ricarica la pagina.", false); return; }
+    var row = '<div class="sa-row champion" role="row"><span class="sa-season">' + esc(stagione) +
+      '</span><span class="sa-team">' + esc(squadra) + '</span><span class="sa-coach">Allenatore: ' +
+      esc(allenatore || "—") + '</span><span class="sa-pts">' + esc(punti || "—") + "</span></div>";
+    var out;
+    if (alboTipo === "campionato") {
+      var marker = '<div class="sa-row head" role="row"><span>Stagione</span><span>Squadra</span><span>Allenatore</span><span style="text-align:right">Punti</span></div>';
+      if (html.indexOf(marker) < 0) { msg("al-msg", "Struttura albo non riconosciuta: usa la modalità avanzata.", false); return; }
+      out = html.replace(marker, marker + "\n      " + row);
+    } else {
+      var torneoIdx = html.indexOf('id="torneo"');
+      var tableIdx = html.indexOf('class="sa-table"', torneoIdx);
+      if (tableIdx >= 0) {
+        var headEnd = html.indexOf("</div>", html.indexOf('class="sa-row head"', tableIdx)) + 6;
+        out = html.slice(0, headEnd) + "\n      " + row + html.slice(headEnd);
+      } else {
+        var noteIdx = html.indexOf('<div class="cl-note">', torneoIdx);
+        if (noteIdx < 0) { msg("al-msg", "Struttura albo torneo non riconosciuta: usa la modalità avanzata.", false); return; }
+        var table = '<div class="sa-table" role="table" aria-label="Albo d\'oro del Torneo dei Rioni">\n' +
+          '      <div class="sa-row head" role="row"><span>Stagione</span><span>Squadra</span><span>Allenatore</span><span style="text-align:right">Punti</span></div>\n      ' +
+          row + "\n    </div>\n    ";
+        out = html.slice(0, noteIdx) + table + html.slice(noteIdx);
+      }
+    }
+    saveSection("albo", out, "al-msg", "Aggiunto all'albo d'oro!");
+  });
+
+  /* ----- Regolamento semplice ----- */
+  var regArticles = [];
+  function parseRegolamento(html) {
+    var out = [], re = /<article class="regulation-article"[^>]*id="(articolo-[^"]+)"[^>]*>([\s\S]*?)<\/article>/g, m;
+    while ((m = re.exec(html || ""))) {
+      var inner = m[2];
+      var h2 = (inner.match(/<h2[^>]*>([\s\S]*?)<\/h2>/) || [])[1] || m[1];
+      var title = h2.replace(/<[^>]+>/g, "").trim();
+      var num = (inner.match(/<span class="article-number">([\s\S]*?)<\/span>/) || [])[1] || "";
+      out.push({ id: m[1], title: title, number: num.replace(/<[^>]+>/g, "").trim(), inner: inner, full: m[0] });
+    }
+    return out;
+  }
+  function articleToText(inner) {
+    var body = inner.replace(/<span class="article-number">[\s\S]*?<\/span>/, "")
+      .replace(/<h2[^>]*>[\s\S]*?<\/h2>/, "");
+    var blocks = [], re = /<(p|li|h3)[^>]*>([\s\S]*?)<\/\1>/g, m;
+    while ((m = re.exec(body))) {
+      var t = m[2].replace(/<strong>([\s\S]*?)<\/strong>/g, "**$1**")
+        .replace(/<br\s*\/?>/g, "\n").replace(/<[^>]+>/g, "")
+        .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+        .replace(/[ \t]+/g, " ").trim();
+      if (t) blocks.push(m[1] === "li" ? "- " + t : t);
+    }
+    return blocks.join("\n\n");
+  }
+  function textToArticleBody(text) {
+    var blocks = String(text || "").split(/\n\s*\n/).map(function (b) { return b.trim(); }).filter(Boolean);
+    var out = [], list = [];
+    function flush() { if (list.length) { out.push("<ul>\n" + list.join("\n") + "\n</ul>"); list = []; } }
+    blocks.forEach(function (b) {
+      var lines = b.split("\n").map(function (l) { return l.trim(); }).filter(Boolean);
+      if (lines.every(function (l) { return l.indexOf("- ") === 0; })) {
+        lines.forEach(function (l) {
+          list.push("<li>" + esc(l.slice(2)).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>") + "</li>");
+        });
+      } else {
+        flush();
+        out.push("<p>" + esc(b).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/\n/g, "<br>") + "</p>");
+      }
+    });
+    flush();
+    return out.join("\n");
+  }
+  function initRegolamentoSimple() {
+    var html = (state.sections.regolamento || {}).html || "";
+    regArticles = parseRegolamento(html);
+    var sel = $("sr-article"), current = sel.value;
+    sel.innerHTML = regArticles.map(function (a) {
+      return '<option value="' + esc(a.id) + '">' + esc((a.number ? a.number + " · " : "") + a.title) + "</option>";
+    }).join("");
+    if (current && regArticles.some(function (a) { return a.id === current; })) sel.value = current;
+    loadRegArticle();
+  }
+  function loadRegArticle() {
+    var a = regArticles.filter(function (x) { return x.id === $("sr-article").value; })[0];
+    $("sr-text").value = a ? articleToText(a.inner) : "";
+  }
+  $("sr-article").addEventListener("change", loadRegArticle);
+  $("sr-save").addEventListener("click", function () {
+    var html = (state.sections.regolamento || {}).html || "";
+    var a = regArticles.filter(function (x) { return x.id === $("sr-article").value; })[0];
+    if (!a || !html) { msg("sr-msg", "Articolo non trovato: ricarica la pagina.", false); return; }
+    var openTag = a.full.match(/^<article[^>]*>/)[0];
+    var rebuilt = openTag + "\n<span class=\"article-number\">" + esc(a.number) + "</span>\n<h2>" +
+      esc(a.title) + "</h2>\n" + textToArticleBody($("sr-text").value) + "\n</article>";
+    var out = html.replace(a.full, rebuilt);
+    if (out === html) { msg("sr-msg", "Non sono riuscito a ricostruire l'articolo: usa la modalità avanzata.", false); return; }
+    saveSection("regolamento", out, "sr-msg", "Regolamento aggiornato!");
+  });
+
+  /* ----- Notizie semplice ----- */
+  $("su-data").value = today();
+  $("su-publish").addEventListener("click", function () {
+    if (!$("su-titolo").value.trim()) { msg("su-msg", "Scrivi il titolo della notizia.", false); return; }
+    resetUpdate();
+    $("u-data").value = $("su-data").value || today();
+    $("u-tag").value = "Novità";
+    $("u-href").value = $("su-href").value;
+    $("u-titolo").value = $("su-titolo").value;
+    var before = $("u-msg").textContent;
+    $("update-form").requestSubmit();
+    var tries = 0, timer = setInterval(function () {
+      tries++;
+      var t = $("u-msg").textContent;
+      if (t && t !== before && /salvata|Errore|non riuscito/i.test(t)) {
+        clearInterval(timer);
+        if (/salvata/i.test(t)) {
+          setMsgHtml("su-msg", successHtml("Notizia pubblicata in home!", "index.html#aggiornamenti"), true);
+          $("su-titolo").value = "";
+        } else msg("su-msg", t, false);
+      } else if (tries > 60) clearInterval(timer);
+    }, 500);
+  });
+
 
   /* ---------- Avvio ---------- */
   $("c-data").value = today();
