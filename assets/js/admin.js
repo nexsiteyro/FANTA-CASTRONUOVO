@@ -235,7 +235,8 @@
   function addUpdate(data, tag, titolo, href) {
     return saveRow("site_updates", {
       id: "update-" + data + "-" + slug(titolo), data: data, tag: tag,
-      titolo: titolo, href: href, published: true, sort: -Date.now() % 100000,
+      titolo: titolo, href: href, published: true,
+      sort: Math.min.apply(null, [0].concat(state.updates.map(function (u) { return u.sort || 0; }))) - 1,
       updated_at: new Date().toISOString()
     });
   }
@@ -418,7 +419,8 @@
         titolo: $("g-titolo").value.trim(), sottotitolo: $("g-sottotitolo").value.trim(),
         lead: $("g-lead").value.trim(),
         intro_html: paragraphsToHtml($("g-intro").value),
-        immagine: img, cover_home: img,
+        immagine: img,
+        cover_home: (function () { var ex = state.giornali.filter(function (g) { return g.id === id; })[0]; return ex && ex.cover_home && img === ex.immagine ? ex.cover_home : img; })(),
         home_title: $("g-home-title").value.trim(),
         results: parseResults($("g-results").value),
         reports: parseReports($("g-reports").value),

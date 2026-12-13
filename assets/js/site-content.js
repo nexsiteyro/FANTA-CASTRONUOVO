@@ -223,6 +223,9 @@
 
   /* ---------- Indice evidenziazione + ricerca regolamento ---------- */
   function initSpySearch() {
+    document.querySelectorAll("[data-print]").forEach(function (b) {
+      if (!b.dataset.bound) { b.dataset.bound = "1"; b.addEventListener("click", function () { window.print(); }); }
+    });
     var targets = document.querySelectorAll("[data-spy]");
     var links = document.querySelectorAll(".doc-index a");
     if (targets.length && links.length && "IntersectionObserver" in window) {
