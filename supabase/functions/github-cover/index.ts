@@ -150,7 +150,7 @@ Deno.serve(async (req) => {
   const archivePath = tipo === "torneo"
     ? `assets/img/giornali/torneo-${numero}.jpg`
     : `assets/img/giornali/giornale-${numero}.jpg`;
-  const latestPath = "assets/img/giornale-ultima.jpg";
+  const latestPath = tipo === "torneo" ? "assets/img/torneo-ultima.jpg" : "assets/img/giornale-ultima.jpg";
 
   if (payload.dryRun === true) {
     // Verifica chiave e permessi senza scrivere nulla.
@@ -168,7 +168,7 @@ Deno.serve(async (req) => {
     );
     const latest = await putFile(
       latestPath, b64, blobSha,
-      `Copertina ${label} dal pannello ADMIN (giornale-ultima)`, ghToken,
+      `Copertina ${label} dal pannello ADMIN (ultima edizione)`, ghToken,
     );
     return json({
       ok: true,

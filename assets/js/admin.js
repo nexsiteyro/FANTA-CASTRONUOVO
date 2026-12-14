@@ -596,7 +596,7 @@
     }).then(function (row) {
       var done = function () {
         msg("g-msg", "Edizione salvata" + (row.published ? " e pubblicata: home, archivio e aggiornamenti sono aggiornati." : " come bozza.") +
-          (coverInfo && coverInfo.via === "github" ? " Copertina caricata su GitHub (giornale-ultima.jpg aggiornata)." :
+          (coverInfo && coverInfo.via === "github" ? " Copertina caricata su GitHub (ultima edizione aggiornata)." :
            coverInfo && coverInfo.githubError ? " Attenzione: copertina salvata su Supabase perché GitHub non ha risposto (" + coverInfo.githubError + "). Controlla la chiave GitHub." : ""), true);
         logActivity(adminName, editing ? "Giornale modificato" : row.published ? "Giornale pubblicato" : "Bozza giornale salvata",
           "Giornale", row.titolo + " · " + row.giornata + (row.autore ? " · autore: " + row.autore : "") + (row.published ? "" : " (bozza)") +
