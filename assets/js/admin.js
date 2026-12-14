@@ -392,8 +392,21 @@
     });
     return out.join("\n");
   }
-  function parseReports(text) {
-    return String(text || "").split(/\n---\n/).map(function (block) {
+  function parseReports(text, results) {
+    var raw = String(text || "");
+    if (raw.indexOf("\n---") < 0 && results && results.length > 1) {
+      var paras = raw.split(/\n\s*\n/).map(function (x) { return x.trim(); }).filter(Boolean);
+      if (paras.length > 1) {
+        return paras.map(function (para, i) {
+          var r = results[i];
+          var title = r ? (r.home + " " + r.home_goals + "-" + r.away_goals + " " + r.away) : ("Partita " + (i + 1));
+          var lines = para.split("\n");
+          if (lines.length > 1 && lines[0].trim().length <= 90) { title = lines.shift().trim(); para = lines.join("\n").trim(); }
+          return { title: title, html: esc(para).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>") };
+        });
+      }
+    }
+    return raw.split(/\n---\n/).map(function (block) {
       var lines = block.trim().split("\n");
       if (!lines.length || !lines[0].trim()) return null;
       var title = lines.shift().trim();
@@ -583,7 +596,7 @@
         cover_home: coverInfo ? coverInfo.cover_home : (function () { var ex = state.giornali.filter(function (g) { return g.id === id; })[0]; return ex && ex.cover_home && img === ex.immagine ? ex.cover_home : img; })(),
         home_title: $("g-home-title").value.trim(),
         results: parseResults($("g-results").value),
-        reports: parseReports($("g-reports").value),
+        reports: parseReports($("g-reports").value, parseResults($("g-results").value)),
         standings: parseStandings($("g-standings").value),
         verdict_title: $("g-verdict-title").value.trim(),
         verdict_html: paragraphsToHtml($("g-verdict").value, true),
