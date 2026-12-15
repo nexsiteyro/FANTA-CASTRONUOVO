@@ -502,6 +502,12 @@ body.lightbox-open{overflow:hidden}
 .portal-panels .panel{min-height:0}
 .portal-panels .panel h2{margin-bottom:8px}
 .portal-panels .panel p{max-width:52ch;line-height:1.68}
+.portal-hero .hero-tools{display:flex;flex-wrap:wrap;gap:12px}
+.portal-auction-alert{max-width:760px!important;margin-top:24px!important;padding:18px 20px;border:1px solid rgba(236,210,138,.65);border-left:5px solid var(--gold);border-radius:14px;background:rgba(201,162,74,.14);color:#fff!important;font-size:17px!important;line-height:1.6}
+.portal-feature-link{margin-top:12px!important}
+.portal-feature-link a{font-weight:800;text-decoration:underline;text-underline-offset:3px}
+.portal-rules{display:grid;gap:10px;max-width:58ch;margin:18px 0;padding-left:22px;color:rgba(255,255,255,.86);line-height:1.62}
+.portal-rules strong{color:#fff}
 @media (max-width:900px){
   .portal-intro-grid,.portal-areas{grid-template-columns:1fr}
   .portal-intro-grid{gap:38px}
