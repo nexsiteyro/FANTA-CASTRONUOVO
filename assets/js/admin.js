@@ -155,41 +155,210 @@
     return String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
       .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
   }
-  function paragraphsToHtml(text, verdict) {
-    var t = String(text || "").trim();
-    if (!t) return "";
-    if (/<p[\s>]/.test(t)) return t;
-    return t.split(/\n\s*\n/).map(function (p, i) {
-      var h = esc(p.trim()).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/\n/g, "<br>");
-      var style = verdict && i > 0 ? ' style="margin-top:10px"' : "";
-      return "<p" + style + ">" + h + "</p>";
-    }).join("\n");
+  /* ---------- Testo ricco: round-trip senza perdere la formattazione ----------
+     Regola generale: modificare un contenuto non deve schiacciarlo.
+     - Se il testo semplice non cambia, si salva l'HTML originale byte per byte.
+     - Gli a capo del sorgente HTML sono spazi, NON <br>: diventano <br> solo
+       gli a capo espliciti già presenti o scritti dall'admin in un paragrafo.
+     - Paragrafi, elenchi, titoli, grassetto/corsivo e link restano; i blocchi
+       complessi (tabelle, div con classi, immagini...) sono protetti e, se
+       l'admin prova a rimuoverli/alterarli dalla modalità semplice, il
+       salvataggio si blocca e rimanda alla modalità avanzata. */
+  var richOriginals = {};
+  function normalizeSimpleText(text) {
+    return String(text || "").replace(/\r\n?/g, "\n").split(/\n\s*\n/)
+      .map(function (b) { return b.split("\n").map(function (l) { return l.trim(); }).filter(Boolean).join("\n"); })
+      .filter(Boolean).join("\n\n").trim();
+  }
+  function parseFragment(html) {
+    var box = document.createElement("div");
+    box.innerHTML = String(html || "");
+    return box;
+  }
+  function inlineToSimple(node) {
+    var out = "", ok = true;
+    Array.prototype.forEach.call(node.childNodes, function (child) {
+      if (!ok) return;
+      if (child.nodeType === 3) { out += child.nodeValue.replace(/\s+/g, " "); return; }
+      if (child.nodeType !== 1) return;
+      var tag = child.tagName.toLowerCase();
+      if (tag === "br") { out += "\n"; return; }
+      var inner = inlineToSimple(child);
+      if (inner === null) { ok = false; return; }
+      if (tag === "strong" || tag === "b") out += "**" + inner.trim() + "**";
+      else if (tag === "em" || tag === "i") out += "*" + inner.trim() + "*";
+      else if (tag === "u") out += "__" + inner.trim() + "__";
+      else if (tag === "code") out += "`" + inner.trim() + "`";
+      else if (tag === "a") {
+        var href = child.getAttribute("href") || "";
+        out += href ? "[" + inner.trim() + "](" + href + ")" : inner;
+      } else if (tag === "span" && !child.attributes.length) out += inner;
+      else ok = false;
+    });
+    return ok ? out : null;
+  }
+  function isComplexBlock(el) {
+    var tag = el.tagName.toLowerCase();
+    if (["table","figure","img","iframe","video","audio","form","pre","hr","section","article"].indexOf(tag) >= 0) return true;
+    if (tag === "div" && (el.className || el.id || el.getAttribute("style"))) return true;
+    if (el.querySelector("table,figure,img,iframe,video,audio,form,pre,div,section,article")) return true;
+    return false;
+  }
+  function originalBlocks(html) {
+    var root = parseFragment(html), blocks = [], protectedCount = 0;
+    Array.prototype.forEach.call(root.childNodes, function (node) {
+      if (node.nodeType === 3) {
+        var t = node.nodeValue.replace(/\s+/g, " ").trim();
+        if (t) blocks.push({ type: "p", simple: t, element: null, complex: false });
+        return;
+      }
+      if (node.nodeType !== 1) return;
+      var tag = node.tagName.toLowerCase();
+      if (tag === "ul" || tag === "ol") {
+        var items = [], complex = false;
+        Array.prototype.forEach.call(node.children, function (li) {
+          if (li.tagName.toLowerCase() !== "li" || isComplexBlock(li)) complex = true;
+          var simple = inlineToSimple(li);
+          if (simple === null) complex = true;
+          items.push(simple === null ? "" : simple.replace(/\s*\n\s*/g, " ").trim());
+        });
+        if (complex) {
+          protectedCount++;
+          blocks.push({ type: "protected", simple: "[[BLOCCO ORIGINALE " + protectedCount + " — non modificare questa riga]]", element: node.cloneNode(true), complex: true });
+        } else {
+          blocks.push({ type: "list", ordered: tag === "ol", items: items,
+            simple: items.map(function (x) { return "- " + x; }).join("\n"),
+            element: node.cloneNode(true), complex: false });
+        }
+        return;
+      }
+      var simple = isComplexBlock(node) ? null : inlineToSimple(node);
+      if (simple === null) {
+        protectedCount++;
+        blocks.push({ type: "protected", simple: "[[BLOCCO ORIGINALE " + protectedCount + " — non modificare questa riga]]", element: node.cloneNode(true), complex: true });
+        return;
+      }
+      simple = simple.split("\n").map(function (l) { return l.replace(/[ \t]+/g, " ").trim(); }).filter(Boolean).join("\n");
+      if (!simple) return;
+      var type = /^h[2-6]$/.test(tag) ? "heading" : tag === "blockquote" ? "quote" : "p";
+      var prefix = type === "heading" ? (tag === "h2" ? "## " : "### ") : type === "quote" ? "> " : "";
+      blocks.push({ type: type, tag: tag, simple: prefix + simple, element: node.cloneNode(true), complex: false });
+    });
+    return blocks;
   }
   function htmlToParagraphs(html) {
-    var t = String(html || "").trim();
-    if (!t) return "";
-    var parts = [];
-    var re = /<p[^>]*>([\s\S]*?)<\/p>/g, m;
-    while ((m = re.exec(t))) {
-      parts.push(m[1].replace(/<strong>([\s\S]*?)<\/strong>/g, "**$1**")
-        .replace(/<br\s*\/?>/g, "\n").replace(/<[^>]+>/g, "")
-        .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").trim());
-    }
-    return parts.length ? parts.join("\n\n") : t;
+    if (!String(html || "").trim()) return "";
+    return originalBlocks(html).map(function (b) { return b.simple; }).join("\n\n");
   }
-  function bodyToHtml(text) {
-    var t = String(text || "").trim();
-    if (!t) return "";
-    if (/<(p|ul|ol|div)[\s>]/.test(t)) return t;
-    return t.split(/\n\s*\n/).map(function (p) {
-      var raw = p.trim();
-      var h = esc(raw).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/\n/g, "<br>");
-      if (/^[A-ZÀÈÉÌÒÙ0-9 ,.'’\-]{4,}$/.test(raw) && raw.indexOf("\n") < 0) {
-        return "<p><strong>" + h + "</strong></p>";
+  function inlineFromSimple(text, originalElement) {
+    var links = {};
+    if (originalElement) Array.prototype.forEach.call(originalElement.querySelectorAll("a[href]"), function (a) {
+      if (!links[a.getAttribute("href")]) links[a.getAttribute("href")] = a;
+    });
+    function render(raw) {
+      var token = /(\*\*[\s\S]+?\*\*|__[\s\S]+?__|\*[^*\n]+?\*|`[^`\n]+?`|\[[^\]\n]+?\]\([^)\s]+?\))/g;
+      var out = "", last = 0, m;
+      while ((m = token.exec(raw))) {
+        out += esc(raw.slice(last, m.index));
+        var part = m[0];
+        if (part.indexOf("**") === 0) out += "<strong>" + render(part.slice(2, -2)) + "</strong>";
+        else if (part.indexOf("__") === 0) out += "<u>" + render(part.slice(2, -2)) + "</u>";
+        else if (part.charAt(0) === "*") out += "<em>" + render(part.slice(1, -1)) + "</em>";
+        else if (part.charAt(0) === "`") out += "<code>" + esc(part.slice(1, -1)) + "</code>";
+        else {
+          var link = part.match(/^\[([^\]]+)\]\(([^)\s]+)\)$/);
+          var original = links[link[2]];
+          var attrs = "";
+          if (original) Array.prototype.forEach.call(original.attributes, function (a) {
+            if (a.name.toLowerCase().indexOf("on") !== 0) attrs += " " + a.name + '="' + esc(a.value) + '"';
+          });
+          else attrs = ' href="' + esc(link[2]) + '"';
+          out += "<a" + attrs + ">" + render(link[1]) + "</a>";
+        }
+        last = m.index + part.length;
       }
-      return "<p>" + h + "</p>";
+      return out + esc(raw.slice(last));
+    }
+    return String(text || "").split("\n").map(function (line) { return render(line.trim()); }).join("<br>");
+  }
+  function editedBlocks(text) {
+    return normalizeSimpleText(text).split(/\n\n+/).filter(Boolean).map(function (block) {
+      var lines = block.split("\n").map(function (l) { return l.trim(); }).filter(Boolean);
+      if (lines.length && lines.every(function (l) { return l.indexOf("- ") === 0; })) {
+        return { type: "list", items: lines.map(function (l) { return l.slice(2).trim(); }), simple: block };
+      }
+      if (/^#{2,3}\s+/.test(block)) return { type: "heading", tag: block.indexOf("### ") === 0 ? "h3" : "h2", simple: block };
+      if (lines.length && lines.every(function (l) { return l.indexOf("> ") === 0; })) return { type: "quote", simple: block };
+      if (/^\[\[BLOCCO ORIGINALE \d+/.test(block)) return { type: "protected", simple: block };
+      return { type: "p", simple: block };
+    });
+  }
+  function blockTextWithoutPrefix(block) {
+    if (block.type === "heading") return block.simple.replace(/^#{2,3}\s+/, "");
+    if (block.type === "quote") return block.simple.split("\n").map(function (l) { return l.replace(/^>\s?/, ""); }).join("\n");
+    return block.simple;
+  }
+  function preservingHtml(text, originalHtml, options) {
+    options = options || {};
+    var cleanText = normalizeSimpleText(text);
+    if (!cleanText) return "";
+    if (/<(p|ul|ol|div|table|h[2-6])[\s>]/i.test(cleanText)) return String(text).trim();
+    var original = String(originalHtml || "");
+    if (original && cleanText === normalizeSimpleText(htmlToParagraphs(original))) return original;
+    var before = original ? originalBlocks(original) : [];
+    var after = editedBlocks(cleanText);
+    var used = {}, pairs = new Array(after.length);
+    after.forEach(function (block, i) {
+      for (var j = 0; j < before.length; j++) {
+        if (!used[j] && before[j].simple === block.simple) { used[j] = true; pairs[i] = before[j]; break; }
+      }
+    });
+    var freeBefore = before.filter(function (_, j) { return !used[j]; });
+    var freeAfter = after.map(function (b, i) { return i; }).filter(function (i) { return !pairs[i]; });
+    var protectedMissing = freeBefore.some(function (b) { return b.complex; });
+    if (protectedMissing) {
+      throw new Error("Questo contenuto contiene un blocco con formattazione speciale (tabella, riquadro o immagine) che la modalità semplice non può modificare senza rischiare di rovinarlo. Non ho salvato nulla: usa la modalità avanzata oppure lascia invariata la riga «BLOCCO ORIGINALE».");
+    }
+    freeAfter.forEach(function (afterIndex, pos) {
+      var candidate = freeBefore[pos];
+      if (candidate && (candidate.type === after[afterIndex].type ||
+          (candidate.type === "p" && after[afterIndex].type === "p"))) pairs[afterIndex] = candidate;
+    });
+    return after.map(function (block, i) {
+      var source = pairs[i];
+      if (source && source.simple === block.simple && source.element) return source.element.outerHTML;
+      if (block.type === "protected") {
+        throw new Error("Riga «BLOCCO ORIGINALE» non riconosciuta: non ho salvato nulla per non perdere la formattazione. Ricarica la pagina o usa la modalità avanzata.");
+      }
+      if (block.type === "list") {
+        var list = source && source.element && /^(UL|OL)$/.test(source.element.tagName)
+          ? source.element.cloneNode(false) : document.createElement(source && source.ordered ? "ol" : "ul");
+        block.items.forEach(function (item, itemIndex) {
+          var oldLi = source && source.element ? source.element.children[itemIndex] : null;
+          var li = oldLi ? oldLi.cloneNode(false) : document.createElement("li");
+          li.innerHTML = inlineFromSimple(item, oldLi);
+          list.appendChild(li);
+        });
+        return list.outerHTML;
+      }
+      var tag = block.type === "heading" ? block.tag : block.type === "quote" ? "blockquote" : "p";
+      var el = source && source.element && source.type === block.type
+        ? source.element.cloneNode(false) : document.createElement(tag);
+      if (options.verdict && i > 0 && !source && !el.getAttribute("style")) el.setAttribute("style", "margin-top:10px");
+      el.innerHTML = inlineFromSimple(blockTextWithoutPrefix(block), source && source.element);
+      return el.outerHTML;
     }).join("\n");
   }
+  function setRichField(id, html) {
+    richOriginals[id] = String(html || "");
+    $(id).value = htmlToParagraphs(html);
+  }
+  function clearRichField(id) { richOriginals[id] = ""; if ($(id)) $(id).value = ""; }
+  function richFieldHtml(id, options) {
+    return preservingHtml($(id).value, richOriginals[id] || "", options);
+  }
+  function paragraphsToHtml(text, verdict) { return preservingHtml(text, "", { verdict: !!verdict }); }
+  function bodyToHtml(text) { return preservingHtml(text, ""); }
 
   /* ---------- Login ---------- */
   function showPanel(username) {
@@ -479,6 +648,7 @@
     $("g-published").checked = true;
     $("g-add-update").checked = true;
     $("g-autore").value = localStorage.getItem("fc-giornale-autore") || "";
+    richOriginals["g-intro"] = ""; richOriginals["g-verdict"] = "";
     suggestNumero();
   }
   $("g-reset").addEventListener("click", resetGiornale);
@@ -502,8 +672,8 @@
     $("g-standings").value = standingsToText(g.standings);
     $("g-reports").value = reportsToText(g.reports);
     $("g-verdict-title").value = g.verdict_title || "";
-    $("g-intro").value = htmlToParagraphs(g.intro_html);
-    $("g-verdict").value = htmlToParagraphs(g.verdict_html);
+    setRichField("g-intro", g.intro_html);
+    setRichField("g-verdict", g.verdict_html);
     $("g-published").checked = !!g.published;
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -591,7 +761,7 @@
         titolo: $("g-titolo").value.trim(), sottotitolo: $("g-sottotitolo").value.trim(),
         autore: $("g-autore").value.trim() || null,
         lead: $("g-lead").value.trim(),
-        intro_html: paragraphsToHtml($("g-intro").value),
+        intro_html: richFieldHtml("g-intro"),
         immagine: img,
         cover_home: coverInfo ? coverInfo.cover_home : (function () { var ex = state.giornali.filter(function (g) { return g.id === id; })[0]; return ex && ex.cover_home && img === ex.immagine ? ex.cover_home : img; })(),
         home_title: $("g-home-title").value.trim(),
@@ -599,7 +769,7 @@
         reports: parseReports($("g-reports").value, parseResults($("g-results").value)),
         standings: parseStandings($("g-standings").value),
         verdict_title: $("g-verdict-title").value.trim(),
-        verdict_html: paragraphsToHtml($("g-verdict").value, true),
+        verdict_html: richFieldHtml("g-verdict", { verdict: true }),
         published: $("g-published").checked,
         sort: $("g-id").value ? (state.giornali.filter(function (g) { return g.id === id; })[0] || {}).sort || 0 : Math.min.apply(null, [0].concat(state.giornali.map(function (g) { return g.sort || 0; }))) - 1,
         updated_at: new Date().toISOString()
@@ -635,6 +805,7 @@
     $("c-data").value = today();
     $("c-published").checked = true;
     $("c-add-update").checked = true;
+    richOriginals["c-body"] = "";
   }
   $("c-reset").addEventListener("click", resetComunicato);
   function editComunicato(id) {
@@ -652,7 +823,7 @@
       $("c-b" + i + "l").value = b.label || "";
       $("c-b" + i + "v").value = b.value || "";
     });
-    $("c-body").value = /<(ul|ol|div|a)\b/.test(c.body_html || "") ? c.body_html : htmlToParagraphs(c.body_html);
+    setRichField("c-body", c.body_html);
     $("c-published").checked = !!c.published;
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -679,7 +850,7 @@
       label: $("c-label").value.trim() || "COMUNICATO UFFICIALE",
       data: $("c-data").value, titolo: $("c-titolo").value.trim(),
       indice: $("c-indice").value.trim(), brief: brief,
-      body_html: bodyToHtml($("c-body").value),
+      body_html: richFieldHtml("c-body"),
       published: $("c-published").checked,
       sort: existing ? existing.sort : 100 - numero,
       updated_at: new Date().toISOString()
@@ -1020,6 +1191,7 @@
     }
     verdict.push("Il " + comp + " entra sempre più nel vivo: ogni partita può cambiare gli equilibri e nessuno può permettersi passi falsi.");
     $("sg-verdict").value = verdict.join("\n\n");
+    richOriginals["sg-verdict"] = "";
     msg("sg-msg", "Testo generato dai risultati: leggilo, correggilo se vuoi, poi pubblica.", true);
   }
   $("sg-generate").addEventListener("click", generateText);
@@ -1040,6 +1212,7 @@
     $("g-reports").value = $("sg-reports").value;
     $("g-verdict-title").value = "Il punto sulla " + ($("sg-giornata").value || "giornata").toLowerCase();
     $("g-verdict").value = $("sg-verdict").value;
+    richOriginals["g-verdict"] = richOriginals["sg-verdict"] || richOriginals["g-verdict"] || "";
     $("g-published").checked = publish;
     $("g-add-update").checked = publish;
     var f = $("sg-file").files[0];
@@ -1099,7 +1272,7 @@
     $("sg-autore").value = g.autore || localStorage.getItem("fc-giornale-autore") || "";
     $("sg-lead").value = g.lead || "";
     $("sg-reports").value = reportsToText(g.reports);
-    $("sg-verdict").value = htmlToParagraphs(g.verdict_html);
+    setRichField("sg-verdict", g.verdict_html);
     $("sg-file").value = "";
     var img = $("sg-cover-preview");
     if (g.immagine) { img.src = g.immagine; img.hidden = false; $("sg-cover-text").textContent = "Copertina attuale (tocca per cambiarla)"; }
@@ -1187,7 +1360,7 @@
     if (!c) return;
     scEditingId = id;
     $("sc-titolo").value = c.titolo || "";
-    $("sc-body").value = /<(ul|ol|div|a)\b/.test(c.body_html || "") ? htmlToParagraphs(c.body_html) : htmlToParagraphs(c.body_html);
+    setRichField("sc-body", c.body_html);
     [1, 2, 3].forEach(function (i) {
       var b = (c.brief || [])[i - 1] || {};
       $("sc-b" + i + "l").value = b.label || ""; $("sc-b" + i + "v").value = b.value || "";
@@ -1216,6 +1389,7 @@
       $("c-b" + i + "v").value = $("sc-b" + i + "v").value;
     });
     $("c-body").value = $("sc-body").value;
+    richOriginals["c-body"] = richOriginals["sc-body"] || richOriginals["c-body"] || "";
     $("c-published").checked = publish;
     $("c-add-update").checked = publish;
     var before = $("c-msg").textContent;
@@ -1298,8 +1472,13 @@
       });
   });
 
-  /* ----- Regolamento semplice ----- */
-  var regArticles = [];
+  /* ----- Regolamento semplice: editor formattato -----
+     L'articolo si modifica vedendo paragrafi, elenchi, grassetto e link come
+     appariranno sul sito. Se non si tocca nulla si risalva l'articolo
+     originale identico; se si modifica, si cambia solo il corpo nell'editor,
+     senza convertire il testo in blocchi e senza trasformare gli a capo del
+     sorgente in <br> (era questa la causa del testo "schiacciato"). */
+  var regArticles = [], regCurrent = null, regDirty = false;
   function parseRegolamento(html) {
     var out = [], re = /<article class="regulation-article"[^>]*id="(articolo-[^"]+)"[^>]*>([\s\S]*?)<\/article>/g, m;
     while ((m = re.exec(html || ""))) {
@@ -1307,40 +1486,24 @@
       var h2 = (inner.match(/<h2[^>]*>([\s\S]*?)<\/h2>/) || [])[1] || m[1];
       var title = h2.replace(/<[^>]+>/g, "").trim();
       var num = (inner.match(/<span class="article-number">([\s\S]*?)<\/span>/) || [])[1] || "";
-      out.push({ id: m[1], title: title, number: num.replace(/<[^>]+>/g, "").trim(), inner: inner, full: m[0] });
+      var headerEnd = inner.search(/<\/h2>/);
+      headerEnd = headerEnd >= 0 ? headerEnd + 5 : 0;
+      out.push({ id: m[1], title: title, number: num.replace(/<[^>]+>/g, "").trim(),
+        inner: inner, full: m[0], header: inner.slice(0, headerEnd), body: inner.slice(headerEnd) });
     }
     return out;
   }
-  function articleToText(inner) {
-    var body = inner.replace(/<span class="article-number">[\s\S]*?<\/span>/, "")
-      .replace(/<h2[^>]*>[\s\S]*?<\/h2>/, "");
-    var blocks = [], re = /<(p|li|h3)[^>]*>([\s\S]*?)<\/\1>/g, m;
-    while ((m = re.exec(body))) {
-      var t = m[2].replace(/<strong>([\s\S]*?)<\/strong>/g, "**$1**")
-        .replace(/<br\s*\/?>/g, "\n").replace(/<[^>]+>/g, "")
-        .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
-        .replace(/[ \t]+/g, " ").trim();
-      if (t) blocks.push(m[1] === "li" ? "- " + t : t);
-    }
-    return blocks.join("\n\n");
-  }
-  function textToArticleBody(text) {
-    var blocks = String(text || "").split(/\n\s*\n/).map(function (b) { return b.trim(); }).filter(Boolean);
-    var out = [], list = [];
-    function flush() { if (list.length) { out.push("<ul>\n" + list.join("\n") + "\n</ul>"); list = []; } }
-    blocks.forEach(function (b) {
-      var lines = b.split("\n").map(function (l) { return l.trim(); }).filter(Boolean);
-      if (lines.every(function (l) { return l.indexOf("- ") === 0; })) {
-        lines.forEach(function (l) {
-          list.push("<li>" + esc(l.slice(2)).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>") + "</li>");
-        });
-      } else {
-        flush();
-        out.push("<p>" + esc(b).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/\n/g, "<br>") + "</p>");
-      }
+  function sanitizeRichEditor(root) {
+    var clone = root.cloneNode(true);
+    Array.prototype.forEach.call(clone.querySelectorAll("script,iframe,object,embed,form,input,button,link,meta"), function (el) { el.remove(); });
+    Array.prototype.forEach.call(clone.querySelectorAll("*"), function (el) {
+      Array.prototype.slice.call(el.attributes).forEach(function (attr) {
+        var name = attr.name.toLowerCase(), value = String(attr.value || "").trim();
+        if (name.indexOf("on") === 0 || name === "srcdoc" ||
+            ((name === "href" || name === "src") && /^javascript:/i.test(value))) el.removeAttribute(attr.name);
+      });
     });
-    flush();
-    return out.join("\n");
+    return clone.innerHTML.trim();
   }
   function initRegolamentoSimple() {
     var html = (state.sections.regolamento || {}).html || "";
@@ -1353,19 +1516,71 @@
     loadRegArticle();
   }
   function loadRegArticle() {
-    var a = regArticles.filter(function (x) { return x.id === $("sr-article").value; })[0];
-    $("sr-text").value = a ? articleToText(a.inner) : "";
+    regCurrent = regArticles.filter(function (x) { return x.id === $("sr-article").value; })[0] || null;
+    regDirty = false;
+    $("sr-editor").innerHTML = regCurrent ? regCurrent.body : "";
+    msg("sr-msg", "", true); $("sr-msg").className = "admin-msg";
   }
   $("sr-article").addEventListener("change", loadRegArticle);
+  $("sr-editor").addEventListener("input", function () { regDirty = true; });
+  $("sr-editor").addEventListener("paste", function (e) {
+    e.preventDefault();
+    var text = (e.clipboardData || window.clipboardData).getData("text/plain") || "";
+    var paragraphs = text.replace(/\r\n?/g, "\n").split(/\n\s*\n/).map(function (x) {
+      return x.split("\n").map(function (l) { return l.trim(); }).filter(Boolean).join(" ");
+    }).filter(Boolean);
+    if (!paragraphs.length) return;
+    var selection = window.getSelection();
+    if (!selection.rangeCount) return;
+    var range = selection.getRangeAt(0);
+    range.deleteContents();
+    var node = document.createTextNode(paragraphs[0]);
+    range.insertNode(node);
+    var block = node.parentElement;
+    while (block && block !== $("sr-editor") && !/^(P|LI|H2|H3|H4|BLOCKQUOTE|DIV)$/.test(block.tagName)) block = block.parentElement;
+    var after = block && block !== $("sr-editor") ? block : node;
+    paragraphs.slice(1).forEach(function (paragraph) {
+      var p = document.createElement("p");
+      p.textContent = paragraph;
+      after.parentNode.insertBefore(p, after.nextSibling);
+      after = p;
+    });
+    range.setStartAfter(after); range.collapse(true);
+    selection.removeAllRanges(); selection.addRange(range);
+    regDirty = true;
+  });
+  document.querySelectorAll("[data-rich-cmd]").forEach(function (button) {
+    button.addEventListener("mousedown", function (e) { e.preventDefault(); });
+    button.addEventListener("click", function () {
+      var cmd = button.dataset.richCmd;
+      $("sr-editor").focus();
+      if (cmd === "createLink") {
+        var url = window.prompt("Incolla il link (es. regolamento.html#articolo-5 oppure https://…)");
+        if (!url) return;
+        url = url.trim();
+        if (!/^(https?:\/\/|mailto:|#|\/|[a-z0-9._-]+\.html)/i.test(url)) {
+          msg("sr-msg", "Link non valido: usa un indirizzo https:// oppure una pagina del sito, es. regolamento.html#articolo-5.", false);
+          return;
+        }
+        document.execCommand("createLink", false, url);
+      } else if (cmd === "formatBlock") {
+        document.execCommand("formatBlock", false, button.dataset.richValue || "p");
+      } else {
+        document.execCommand(cmd, false, null);
+      }
+      regDirty = true;
+    });
+  });
   $("sr-save").addEventListener("click", function () {
     var html = (state.sections.regolamento || {}).html || "";
-    var a = regArticles.filter(function (x) { return x.id === $("sr-article").value; })[0];
-    if (!a || !html) { msg("sr-msg", "Articolo non trovato: ricarica la pagina.", false); return; }
-    var openTag = a.full.match(/^<article[^>]*>/)[0];
-    var rebuilt = openTag + "\n<span class=\"article-number\">" + esc(a.number) + "</span>\n<h2>" +
-      esc(a.title) + "</h2>\n" + textToArticleBody($("sr-text").value) + "\n</article>";
+    var a = regCurrent;
+    if (!a || !html || html.indexOf(a.full) < 0) { msg("sr-msg", "Articolo non trovato: ricarica la pagina.", false); return; }
+    var rebuilt = a.full;
+    if (regDirty) {
+      var openTag = a.full.match(/^<article[^>]*>/)[0];
+      rebuilt = openTag + a.header + "\n" + sanitizeRichEditor($("sr-editor")) + "\n</article>";
+    }
     var out = html.replace(a.full, rebuilt);
-    if (out === html) { msg("sr-msg", "Non sono riuscito a ricostruire l'articolo: usa la modalità avanzata.", false); return; }
     askIdentity("Chi sta modificando?",
       "Stai per salvare le modifiche all'articolo \u00ab" + a.title + "\u00bb del regolamento.", "Conferma e salva")
       .then(function (name) {

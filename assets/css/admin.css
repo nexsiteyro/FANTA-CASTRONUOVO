@@ -117,3 +117,19 @@
 .activity-item .what{color:var(--text);line-height:1.45}
 .activity-item .when{color:var(--muted);font-size:14px;white-space:nowrap}
 @media(max-width:760px){.identity-box{padding:20px}.activity-item{flex-direction:column;gap:4px}}
+
+
+/* Editor formattato regolamento: stessa leggibilità del sito, senza schiacciare il testo */
+.rich-toolbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.rich-toolbar button{border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:9px;padding:9px 13px;font:inherit;font-weight:700;cursor:pointer}
+.rich-toolbar button:hover{border-color:var(--ink)}
+.rich-editor{width:100%;box-sizing:border-box;min-height:340px;max-height:70vh;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:20px 22px;background:#fff;color:var(--text);font-size:17px;line-height:1.65}
+.rich-editor:focus{outline:3px solid rgba(201,162,74,.35);border-color:var(--ink)}
+.rich-editor p{margin:0 0 14px}
+.rich-editor ul,.rich-editor ol{margin:0 0 14px;padding-left:26px}
+.rich-editor li{margin:0 0 6px}
+.rich-editor h3{color:var(--ink);margin:22px 0 10px}
+.rich-editor a{color:var(--ink);font-weight:700}
+.rich-editor table{width:100%;border-collapse:collapse}
+.rich-editor .prize-table,.rich-editor .sa-table{overflow-x:auto}
+@media(max-width:760px){.rich-editor{padding:16px;font-size:16px;min-height:300px}}

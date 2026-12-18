@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="assets/css/style.css">
-<link rel="stylesheet" href="assets/css/admin.css">
+<link rel="stylesheet" href="assets/css/admin.css?v=20261218-formattazione">
 <link rel="icon" type="image/png" href="assets/img/logo.png">
 </head>
 <body>
@@ -180,7 +180,7 @@
                 <option value="REGOLAMENTO">Regolamento</option>
                 <option value="COMUNICATO UFFICIALE">Altro</option>
               </select></div>
-            <div class="admin-field"><label>Testo</label><textarea id="sc-body" class="tall" placeholder="Scrivi qui il comunicato.&#10;&#10;Per un nuovo paragrafo, lascia una riga vuota."></textarea></div>
+            <div class="admin-field"><label>Testo</label><textarea id="sc-body" class="tall" placeholder="Scrivi qui il comunicato.&#10;&#10;Per un nuovo paragrafo, lascia una riga vuota.&#10;Righe con «- » = elenco · **grassetto** · [testo](link)"></textarea></div>
             <details class="simple-details">
               <summary>Aggiungi tabella (facoltativo)</summary>
               <div id="sc-brief-rows"></div>
@@ -223,10 +223,20 @@
           </div>
           <div class="admin-card simple-card" style="margin-top:18px">
             <h2>📜 Modifica il regolamento</h2>
-            <p class="simple-sub">Scegli l'articolo, cambia il testo in parole normali e salva.</p>
+            <p class="simple-sub">Scegli l'articolo e modificalo vedendo subito paragrafi, elenchi e grassetto come appariranno sul sito. La formattazione originale viene mantenuta.</p>
             <div class="admin-field"><label>Scegli l'articolo da modificare</label><select id="sr-article"></select></div>
-            <div class="admin-field"><label>Testo dell'articolo</label><textarea id="sr-text" class="tall" style="min-height:300px"></textarea>
-              <div class="admin-help">Un paragrafo per blocco, separato da una riga vuota. Le righe che iniziano con «- » diventano un elenco.</div></div>
+            <div class="admin-field"><label>Testo dell'articolo</label>
+              <div class="rich-toolbar" role="toolbar" aria-label="Formattazione testo">
+                <button type="button" data-rich-cmd="bold" title="Grassetto"><strong>B</strong></button>
+                <button type="button" data-rich-cmd="italic" title="Corsivo"><em>I</em></button>
+                <button type="button" data-rich-cmd="insertUnorderedList" title="Elenco puntato">• Elenco</button>
+                <button type="button" data-rich-cmd="insertOrderedList" title="Elenco numerato">1. Elenco</button>
+                <button type="button" data-rich-cmd="formatBlock" data-rich-value="h3" title="Titolo di paragrafo">Titolo</button>
+                <button type="button" data-rich-cmd="formatBlock" data-rich-value="p" title="Paragrafo normale">Paragrafo</button>
+                <button type="button" data-rich-cmd="createLink" title="Inserisci link">Link</button>
+              </div>
+              <div id="sr-editor" class="rich-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Testo formattato dell'articolo del regolamento"></div>
+              <div class="admin-help">Premi <strong>Invio</strong> per un nuovo paragrafo. Non serve scrivere codici: paragrafi, elenchi, grassetto e link esistenti restano come sono.</div></div>
             <button type="button" class="btn btn-primary btn-huge btn-block" id="sr-save">✅ Salva la modifica</button>
             <div class="admin-msg" id="sr-msg"></div>
           </div>
@@ -347,7 +357,7 @@
             </div>
             <div class="admin-field"><label>Testo del comunicato</label>
               <textarea id="c-body" class="tall"></textarea>
-              <div class="admin-help">Paragrafi separati da una riga vuota. <strong>**grassetto**</strong> ammesso. Una riga tutta in maiuscolo diventa un titolo di paragrafo.</div></div>
+              <div class="admin-help">Paragrafi separati da una riga vuota; righe con «- » per gli elenchi; <strong>**grassetto**</strong>, *corsivo* e [testo](link) ammessi. Modificando un comunicato esistente, la formattazione originale viene mantenuta.</div></div>
             <div class="admin-actions">
               <label class="admin-check"><input type="checkbox" id="c-published" checked> Pubblica subito</label>
               <label class="admin-check"><input type="checkbox" id="c-add-update" checked> Aggiungi notizia agli ultimi aggiornamenti</label>
@@ -478,6 +488,6 @@
   <div class="container footer-bottom">© <span data-year>2026</span> Fanta Castronuovo. Tutti i diritti riservati.</div>
 </footer>
 <script src="assets/js/script.js"></script>
-<script src="assets/js/admin.js"></script>
+<script src="assets/js/admin.js?v=20261218-formattazione"></script>
 </body>
 </html>
